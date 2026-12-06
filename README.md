@@ -56,4 +56,4 @@ For Instagram and Facebook, first drop new Meta Business Suite exports into `Ins
 ## Notes
 
 - The app runs in TikTok's **Sandbox** mode, which needs no review and only works for your own (target-user) accounts. To offer this to clients, switch to Production, verify the URLs under **URL properties**, and submit the app for review.
-- TikTok's API doesn't expose reach or saves per video, so those columns stay empty for TikTok. Engagement rate uses `er_base`: reach for Instagram and Facebook, follower count (from the latest sync) for TikTok.
+- TikTok's API doesn't expose reach or saves per video, so those columns stay empty for TikTok. Engagement rate uses `er_base`: the larger of reach and views for Instagram and Facebook, follower count (from the latest sync) for TikTok.

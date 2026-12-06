@@ -73,7 +73,7 @@ def meta_rows(base):
                         "replies": first(d, "Replies"), "link_clicks": first(d, "Link clicks", "Link Clicks"),
                         "watch_hours": round(sec / 3600, 2) if sec is not None else None,
                         "duration_sec": first(d, "Duration (sec)"),
-                        "er_base": first(d, "Reach", "Viewers"),
+                        "er_base": max([v for v in (first(d, "Reach", "Viewers"), views) if v is not None], default=None),
                         "caption": " ".join((d.get("Description") or d.get("Title") or "").split())[:100],
                         "link": d.get("Permalink") or "",
                     }
