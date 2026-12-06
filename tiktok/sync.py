@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Fetch every video on your TikTok account, with its statistics, into CSV files.
 
-Usage:
-    python3 tiktok_sync.py login    # once: authorise the app in your browser
-    python3 tiktok_sync.py          # any time: pull all videos and profile stats
+Usage (from the repo folder):
+    python3 tiktok/sync.py login    # once: authorise the app in your browser
+    python3 tiktok/sync.py          # any time: pull all videos and profile stats
 
 Writes into STATS_DIR/TikTok/:
     tiktok_videos.csv               every video with its current lifetime stats
@@ -25,8 +25,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # repo root, for common.py
 from common import ROOT, append_csv, load_settings, require, stats_dir, write_csv
 
 AUTH_URL = "https://www.tiktok.com/v2/auth/authorize/"
@@ -196,18 +198,18 @@ def login(settings):
     }), "Token exchange")
     data = save_tokens(tok)
     print("\nLogged in. Granted scopes: %s" % data["scope"])
-    print("Access is saved in .tokens/tiktok.json and renews automatically. Now run: python3 tiktok_sync.py")
+    print("Access is saved in .tokens/tiktok.json and renews automatically. Now run: python3 tiktok/sync.py")
 
 
 def access_token(settings):
     if not TOKEN_FILE.exists():
-        sys.exit("Not logged in yet. Run: python3 tiktok_sync.py login")
+        sys.exit("Not logged in yet. Run: python3 tiktok/sync.py login")
     data = json.loads(TOKEN_FILE.read_text())
     now = time.time()
     if now < data.get("access_expires_at", 0):
         return data["access_token"]
     if data.get("refresh_expires_at") and now > data["refresh_expires_at"]:
-        sys.exit("Your saved TikTok login has expired. Run: python3 tiktok_sync.py login")
+        sys.exit("Your saved TikTok login has expired. Run: python3 tiktok/sync.py login")
     require(settings, "TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET")
     tok = check_api(http("POST", TOKEN_URL, form=True, data={
         "client_key": settings["TIKTOK_CLIENT_KEY"],

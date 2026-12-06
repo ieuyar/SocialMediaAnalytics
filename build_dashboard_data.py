@@ -4,7 +4,7 @@
 Reads from STATS_DIR:
     Instagram/Posts/*.csv, Instagram/Stories/*.csv   Meta Business Suite exports
     Facebook/Posts/*.csv                             Meta Business Suite exports
-    TikTok/tiktok_videos.csv                         written by tiktok_sync.py
+    TikTok/tiktok_videos.csv                         written by tiktok/sync.py
 Writes:
     STATS_DIR/dashboard_data.csv                     one row per post or story
 
@@ -97,7 +97,7 @@ def latest_followers(base):
 def tiktok_rows(base):
     f = base / "TikTok" / "tiktok_videos.csv"
     if not f.exists():
-        print("No TikTok/tiktok_videos.csv yet (run tiktok_sync.py first). Skipping TikTok.")
+        print("No TikTok/tiktok_videos.csv yet (run tiktok/sync.py first). Skipping TikTok.")
         return []
     followers = latest_followers(base)
     out = []

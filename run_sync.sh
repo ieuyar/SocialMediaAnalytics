@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs the TikTok sync and rebuilds dashboard_data.csv. Used by the daily schedule,
+# Runs every platform sync, then rebuilds dashboard_data.csv. Used by the daily schedule,
 # and fine to run by hand: ./run_sync.sh
 set -u
 cd "$(dirname "$0")"
@@ -9,7 +9,12 @@ PY="${PYTHON:-$(cat .python-path 2>/dev/null || command -v python3)}"
 
 {
   echo "=== $(date '+%Y-%m-%d %H:%M:%S') ==="
-  if "$PY" tiktok_sync.py && "$PY" build_dashboard_data.py; then
+  ok=1
+  # One line per platform. Instagram and Facebook get added here once their syncs exist.
+  "$PY" tiktok/sync.py || ok=0
+  # Rebuild even if one platform failed, so the others stay current
+  "$PY" build_dashboard_data.py || ok=0
+  if [ "$ok" -eq 1 ]; then
     echo "OK"
     status=0
   else
@@ -22,6 +27,6 @@ PY="${PYTHON:-$(cat .python-path 2>/dev/null || command -v python3)}"
 find logs -name 'sync-*.log' -mtime +60 -delete 2>/dev/null
 
 if [ "$status" -ne 0 ] && command -v osascript >/dev/null; then
-  osascript -e 'display notification "Open logs/ in TiktokAnalytics for details" with title "Social sync failed"' || true
+  osascript -e 'display notification "Open logs/ in SocialMediaAnalytics for details" with title "Social media sync failed"' || true
 fi
 exit "$status"
