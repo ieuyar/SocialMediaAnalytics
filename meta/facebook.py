@@ -224,8 +224,8 @@ def posts_sync(g, tok, out_dir, now, full, refresh_days):
                     for k, v in vm.items():
                         if v is not None:
                             row[k] = v
-                    if row.get("views") in (None, "", 0) and vm.get("plays"):
-                        row["views"] = vm["plays"]
+                    if vm.get("plays") and float(row.get("views") or 0) < vm["plays"]:
+                        row["views"] = vm["plays"]  # Reel plays incl. replays = "Views" in Business Suite
                 row["insights_at"] = stamp
                 refreshed += 1
                 if refreshed % 50 == 0:
