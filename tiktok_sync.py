@@ -16,7 +16,10 @@ import datetime as dt
 import json
 import os
 import secrets
+import ssl
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -44,6 +47,55 @@ PROFILE_COLUMNS = ["fetched_at", "username", "display_name", "followers", "follo
 
 # ---------- HTTP ----------
 
+_SSL_CONTEXT = None
+
+
+def ssl_context():
+    """Trust the same certificates as the rest of the Mac.
+
+    Python from python.org ships without access to the macOS keychain, so a certificate that
+    a VPN, antivirus or network filter adds to the chain fails verification. We add the
+    certificates from the system keychains (and certifi or CA_BUNDLE, if present).
+    Verification stays on.
+    """
+    global _SSL_CONTEXT
+    if _SSL_CONTEXT is not None:
+        return _SSL_CONTEXT
+    ctx = ssl.create_default_context()
+    extra = os.environ.get("CA_BUNDLE") or SETTINGS.get("CA_BUNDLE")
+    if extra:
+        ctx.load_verify_locations(cafile=os.path.expanduser(extra))
+    try:
+        import certifi  # optional
+        ctx.load_verify_locations(cafile=certifi.where())
+    except Exception:
+        pass
+    if sys.platform == "darwin":
+        keychains = ["/System/Library/Keychains/SystemRootCertificates.keychain",
+                     "/Library/Keychains/System.keychain",
+                     os.path.expanduser("~/Library/Keychains/login.keychain-db")]
+        pem = ""
+        for kc in keychains:
+            if not os.path.exists(kc):
+                continue
+            try:
+                pem += subprocess.run(["security", "find-certificate", "-a", "-p", kc],
+                                      capture_output=True, text=True, timeout=30).stdout
+            except Exception:
+                pass
+        if pem:
+            with tempfile.NamedTemporaryFile("w", suffix=".pem", delete=False) as fh:
+                fh.write(pem)
+            try:
+                ctx.load_verify_locations(cafile=fh.name)
+            except ssl.SSLError:
+                pass
+            finally:
+                os.unlink(fh.name)
+    _SSL_CONTEXT = ctx
+    return ctx
+
+
 def http(method, url, data=None, headers=None, form=False):
     headers = dict(headers or {})
     body = None
@@ -56,7 +108,7 @@ def http(method, url, data=None, headers=None, form=False):
             headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=body, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        with urllib.request.urlopen(req, timeout=60, context=ssl_context()) as resp:
             return json.loads(resp.read().decode())
     except urllib.error.HTTPError as e:
         text = e.read().decode(errors="replace")
@@ -64,6 +116,15 @@ def http(method, url, data=None, headers=None, form=False):
             return json.loads(text)
         except ValueError:
             sys.exit("TikTok returned HTTP %s: %s" % (e.code, text[:500]))
+    except urllib.error.URLError as e:
+        if isinstance(getattr(e, "reason", None), ssl.SSLCertVerificationError):
+            sys.exit(
+                "Couldn't verify TikTok's certificate: %s\n"
+                "Something on this network (VPN, antivirus web shield, company proxy) is inspecting HTTPS.\n"
+                "Try: run '/Applications/Python 3.13/Install Certificates.command', or turn off that\n"
+                "HTTPS scanning, or put its root certificate (PEM) path in settings.env as CA_BUNDLE=..."
+                % e.reason)
+        sys.exit("Couldn't reach TikTok: %s" % e.reason)
 
 
 def check_api(resp, what):
@@ -220,8 +281,12 @@ def sync(settings):
     print("Saved to %s" % out_dir)
 
 
+SETTINGS = {}
+
+
 def main():
     settings = load_settings()
+    SETTINGS.update(settings)
     cmd = sys.argv[1] if len(sys.argv) > 1 else "sync"
     if cmd == "login":
         login(settings)
