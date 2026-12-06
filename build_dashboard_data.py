@@ -19,7 +19,7 @@ from common import load_settings, stats_dir, write_csv
 
 COLUMNS = ["id", "platform", "content", "format", "date", "year", "month", "weekday", "hour",
            "views", "reach", "likes", "comments", "shares", "saves", "follows", "profile_visits",
-           "replies", "link_clicks", "watch_hours", "duration_sec", "caption", "link"]
+           "replies", "link_clicks", "watch_hours", "duration_sec", "er_base", "caption", "link"]
 
 # Reels and videos are the same thing for this dashboard, so both map to "Reel".
 META_FORMATS = {"IG reel": "Reel", "IG carousel": "Carousel", "IG image": "Photo", "IG video": "Reel",
@@ -73,6 +73,7 @@ def meta_rows(base):
                         "replies": first(d, "Replies"), "link_clicks": first(d, "Link clicks", "Link Clicks"),
                         "watch_hours": round(sec / 3600, 2) if sec is not None else None,
                         "duration_sec": first(d, "Duration (sec)"),
+                        "er_base": first(d, "Reach", "Viewers"),
                         "caption": " ".join((d.get("Description") or d.get("Title") or "").split())[:100],
                         "link": d.get("Permalink") or "",
                     }
@@ -83,11 +84,22 @@ def meta_rows(base):
     return list(rows.values())
 
 
+def latest_followers(base):
+    """TikTok engagement rate uses followers as its base: the count from the most recent sync."""
+    f = base / "TikTok" / "tiktok_profile_history.csv"
+    if not f.exists():
+        return None
+    with open(f, encoding="utf-8", newline="") as fh:
+        rows = [r for r in csv.DictReader(fh) if num(r.get("followers"))]
+    return num(rows[-1]["followers"]) if rows else None
+
+
 def tiktok_rows(base):
     f = base / "TikTok" / "tiktok_videos.csv"
     if not f.exists():
         print("No TikTok/tiktok_videos.csv yet (run tiktok_sync.py first). Skipping TikTok.")
         return []
+    followers = latest_followers(base)
     out = []
     with open(f, encoding="utf-8", newline="") as fh:
         for d in csv.DictReader(fh):
@@ -95,7 +107,7 @@ def tiktok_rows(base):
                 "id": "TT" + d["video_id"], "platform": "TikTok", "content": "Post", "format": "Reel",
                 "date": d["date"], "year": d["year"], "month": d["month"], "weekday": d["weekday"], "hour": d["hour"],
                 "views": num(d["views"]), "likes": num(d["likes"]), "comments": num(d["comments"]),
-                "shares": num(d["shares"]), "duration_sec": num(d["duration_sec"]),
+                "shares": num(d["shares"]), "duration_sec": num(d["duration_sec"]), "er_base": followers,
                 "caption": (d.get("caption") or "")[:100], "link": d.get("link") or "",
             })
     return out
