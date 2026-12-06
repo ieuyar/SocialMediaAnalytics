@@ -165,9 +165,21 @@ FOLLOWER_SOURCES = [("TikTok", "TikTok/tiktok_profile_history.csv"),
                     ("Facebook", "Facebook/API/facebook_page_history.csv")]
 
 
+DAILY_FOLLOWER_SOURCES = [("Instagram", "Instagram/API/instagram_followers_daily.csv"),
+                          ("Facebook", "Facebook/API/facebook_followers_daily.csv")]
+
+
 def followers_history(base):
-    """One row per platform per day (the day's last sync), from each sync's profile history."""
+    """One row per platform per day. Backfilled daily history first; the syncs' own snapshots win on the same day."""
     by_day = {}
+    for platform, rel in DAILY_FOLLOWER_SOURCES:
+        f = base / rel
+        if f.exists():
+            with open(f, encoding="utf-8", newline="") as fh:
+                for r in csv.DictReader(fh):
+                    n = num(r.get("followers"))
+                    if n is not None and r.get("date"):
+                        by_day[(platform, r["date"])] = {"date": r["date"], "platform": platform, "followers": int(n)}
     for platform, rel in FOLLOWER_SOURCES:
         f = base / rel
         if not f.exists():

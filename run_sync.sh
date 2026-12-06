@@ -16,6 +16,7 @@ PY="${PYTHON:-$(cat .python-path 2>/dev/null || command -v python3)}"
   if [ -f .tokens/meta.json ]; then
     if [ "$(date +%u)" -eq 7 ]; then "$PY" meta/instagram.py --full || ok=0; else "$PY" meta/instagram.py || ok=0; fi
     "$PY" meta/facebook.py || ok=0
+    "$PY" meta/followers.py || ok=0
   fi
   # Rebuild even if one platform failed, so the others stay current
   "$PY" build_dashboard_data.py || ok=0
