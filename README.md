@@ -7,7 +7,7 @@ Pulls statistics for Etem Visuals' social accounts into CSV files for the analyt
 | `tiktok/sync.py` | Every TikTok video with lifetime views, likes, comments and shares, plus a follower snapshot (TikTok Login Kit, `video.list`) | Live |
 | `meta/instagram.py` | Every Instagram post, reel and story with views, reach, likes, comments, shares, saves, follows (Meta Graph API) | Live |
 | `meta/login.py` | Connects the Meta app to your Page and Instagram, once | Live |
-| `meta/facebook.py` | Same for the Facebook Page | Planned. Until then, use Business Suite exports |
+| `meta/facebook.py` | Facebook Page follower count (per-post insights next) | Partly live. Posts still from Business Suite exports |
 | `build_dashboard_data.py` | Merges all platforms into one `dashboard_data.csv` | Live |
 | `run_sync.sh` | Runs every sync, then the merge. Used by the daily schedule | Live |
 | `schedule.sh` | Installs the daily run on your Mac (launchd) | Live |
@@ -55,6 +55,7 @@ By hand:
 ./run_sync.sh                     # all platforms, then dashboard_data.csv
 python3 tiktok/sync.py            # or just TikTok
 python3 meta/instagram.py         # or just Instagram (add --full to refresh every post)
+python3 meta/facebook.py          # or just the Facebook Page
 python3 build_dashboard_data.py   # or just the merge
 ```
 
@@ -91,6 +92,8 @@ If the log shows "Operation not permitted" for the Google Drive folder, give Pyt
 | `Instagram/API/instagram_posts.csv` | Every post and reel with its latest insights |
 | `Instagram/API/instagram_stories.csv` | Every story collected while live |
 | `Instagram/API/instagram_profile_history.csv` | One row per sync: followers, following, media count |
+| `Facebook/API/facebook_page_history.csv` | One row per sync: Page followers and likes |
+| `followers_history.csv` | Followers per platform per day, for the dashboard |
 | `dashboard_data.csv` | All platforms combined, one row per post or story |
 
 ## Troubleshooting
