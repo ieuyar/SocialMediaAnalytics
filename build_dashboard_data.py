@@ -21,9 +21,10 @@ COLUMNS = ["id", "platform", "content", "format", "date", "year", "month", "week
            "views", "reach", "likes", "comments", "shares", "saves", "follows", "profile_visits",
            "replies", "link_clicks", "watch_hours", "duration_sec", "caption", "link"]
 
-META_FORMATS = {"IG reel": "Reel", "IG carousel": "Carousel", "IG image": "Photo", "IG video": "Video",
+# Reels and videos are the same thing for this dashboard, so both map to "Reel".
+META_FORMATS = {"IG reel": "Reel", "IG carousel": "Carousel", "IG image": "Photo", "IG video": "Reel",
                 "IG story": "Story", "Reel": "Reel", "Reels": "Reel", "Photo": "Photo", "Photos": "Photo",
-                "Videos": "Video", "Video": "Video", "Links": "Link", "Link": "Link", "Content": "Other"}
+                "Videos": "Reel", "Video": "Reel", "Links": "Link", "Link": "Link", "Content": "Other"}
 
 
 def num(x):
@@ -91,7 +92,7 @@ def tiktok_rows(base):
     with open(f, encoding="utf-8", newline="") as fh:
         for d in csv.DictReader(fh):
             out.append({
-                "id": "TT" + d["video_id"], "platform": "TikTok", "content": "Post", "format": "Video",
+                "id": "TT" + d["video_id"], "platform": "TikTok", "content": "Post", "format": "Reel",
                 "date": d["date"], "year": d["year"], "month": d["month"], "weekday": d["weekday"], "hour": d["hour"],
                 "views": num(d["views"]), "likes": num(d["likes"]), "comments": num(d["comments"]),
                 "shares": num(d["shares"]), "duration_sec": num(d["duration_sec"]),
