@@ -3,7 +3,8 @@
 
 Reads from STATS_DIR:
     Instagram/Posts/*.csv, Instagram/Stories/*.csv   Meta Business Suite exports (history)
-    Instagram/API/*.csv                              written by meta/instagram.py (wins over exports)
+    Instagram/API/*.csv                              written by meta/instagram.py
+    Facebook/API/facebook_posts.csv                  written by meta/facebook.py
     Facebook/Posts/*.csv                             Meta Business Suite exports
     TikTok/tiktok_videos.csv                         written by tiktok/sync.py
 Writes:
@@ -166,7 +167,43 @@ def instagram_api_rows(base, tz):
     return out
 
 
-MAX_METRICS = ["views", "reach", "likes", "comments", "shares", "saves", "follows", "profile_visits", "replies"]
+MAX_METRICS = ["views", "reach", "likes", "comments", "shares", "saves", "follows", "profile_visits", "replies",
+               "watch_hours", "earnings_usd"]
+
+
+FB_API_FORMATS = {"reel": "Reel", "video": "Reel", "photo": "Photo", "link": "Link"}
+
+
+def facebook_api_rows(base, tz, exports):
+    """Rows from meta/facebook.py, matched to export ids (post id, or the reel id in the export's link)."""
+    f = base / "Facebook" / "API" / "facebook_posts.csv"
+    if not f.exists():
+        return []
+    by_reel = {}
+    for r in exports:
+        if r["platform"] == "Facebook" and "/reel/" in (r.get("link") or ""):
+            by_reel[r["link"].rstrip("/").split("/reel/")[1].split("/")[0]] = r["id"]
+    out = []
+    with open(f, encoding="utf-8", newline="") as fh:
+        for d in csv.DictReader(fh):
+            if not d.get("post_id") or not d.get("timestamp"):
+                continue
+            t = dt.datetime.strptime(d["timestamp"], "%Y-%m-%dT%H:%M:%S%z").astimezone(tz)
+            rid = "FB" + d["post_id"]
+            if d.get("video_id") and d["video_id"] in by_reel:
+                rid = by_reel[d["video_id"]]
+            views, reach = num(d.get("views")), num(d.get("viewers"))
+            out.append({
+                "id": rid, "platform": "Facebook", "content": "Post", "format": FB_API_FORMATS.get(d.get("kind"), "Other"),
+                "date": t.strftime("%Y-%m-%d"), "year": t.strftime("%Y"), "month": t.strftime("%m"),
+                "weekday": t.strftime("%a"), "hour": t.hour, "views": views, "reach": reach,
+                "likes": num(d.get("reactions")), "comments": num(d.get("comments")), "shares": num(d.get("shares")),
+                "link_clicks": num(d.get("clicks")), "watch_hours": num(d.get("watch_hours")),
+                "earnings_usd": num(d.get("earnings_usd")),
+                "er_base": max([v for v in (reach, views) if v is not None], default=None),
+                "caption": (d.get("caption") or "")[:100], "link": d.get("permalink") or "",
+            })
+    return out
 
 
 def merge(exports, api):
@@ -185,7 +222,7 @@ def merge(exports, api):
         for k in MAX_METRICS:
             vals = [v for v in (old.get(k), r.get(k)) if isinstance(v, (int, float))]
             row[k] = max(vals) if vals else None
-        if row.get("platform") == "Instagram":
+        if row.get("platform") in ("Instagram", "Facebook"):
             row["er_base"] = max([v for v in (row.get("reach"), row.get("views")) if v is not None], default=None)
         by_id[r["id"]] = row
     return list(by_id.values())
@@ -229,7 +266,8 @@ def main():
     settings = load_settings()
     base = stats_dir(settings)
     tz = ZoneInfo(settings.get("TIMEZONE") or "Europe/Amsterdam")
-    rows = merge(meta_rows(base), instagram_api_rows(base, tz)) + tiktok_rows(base)
+    exports = meta_rows(base)
+    rows = merge(exports, instagram_api_rows(base, tz) + facebook_api_rows(base, tz, exports)) + tiktok_rows(base)
     rows.sort(key=lambda r: r["date"])
     write_csv(base / "dashboard_data.csv", [{k: clean(v) for k, v in r.items()} for r in rows], COLUMNS)
     fol = followers_history(base)
