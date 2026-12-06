@@ -166,12 +166,28 @@ def instagram_api_rows(base, tz):
     return out
 
 
+MAX_METRICS = ["views", "reach", "likes", "comments", "shares", "saves", "follows", "profile_visits", "replies"]
+
+
 def merge(exports, api):
-    """API rows replace export rows with the same id; a metric the API lacks keeps the export's value."""
+    """Combine API rows with export rows for the same post.
+
+    Everything is a lifetime count, so for each metric the larger value is kept. Meta's API
+    under-reports older posts (reach, shares and follows for posts more than a couple of
+    years old, and no views for old photos whose exports carried impressions), while the
+    exports freeze at the day they were downloaded. Taking the larger of the two keeps the
+    best figure from each; captions, links and formats come from the API.
+    """
     by_id = {r["id"]: r for r in exports}
     for r in api:
         old = by_id.get(r["id"], {})
-        by_id[r["id"]] = {**r, **old, **{k: v for k, v in r.items() if v is not None and v != ""}}
+        row = {**r, **old, **{k: v for k, v in r.items() if v is not None and v != ""}}
+        for k in MAX_METRICS:
+            vals = [v for v in (old.get(k), r.get(k)) if isinstance(v, (int, float))]
+            row[k] = max(vals) if vals else None
+        if row.get("platform") == "Instagram":
+            row["er_base"] = max([v for v in (row.get("reach"), row.get("views")) if v is not None], default=None)
+        by_id[r["id"]] = row
     return list(by_id.values())
 
 
