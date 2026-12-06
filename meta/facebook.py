@@ -60,7 +60,7 @@ def first_working(g, path, metric_sets, **params):
         try:
             return metric_values(g.get(path, metric=",".join(metrics), **params))
         except GraphError as e:
-            if e.code in (10, 100, 2):
+            if e.code in (1, 2, 10, 100, 200):  # unknown/unsupported for this object: try the next set
                 continue
             raise
     return {}
@@ -141,9 +141,12 @@ def video_metrics(g, video_id):
         out["watch_hours"] = round(total_ms / 1000 / 3600, 2)
     if out["avg_watch_sec"] is not None and out["avg_watch_sec"] > 1000:  # Meta reports milliseconds
         out["avg_watch_sec"] = round(out["avg_watch_sec"] / 1000, 2)
-    earn = first_working(g, "%s/video_insights" % video_id, [["monetization_approximate_earnings"]], period="lifetime")
-    if earn:
-        out["earnings_usd"] = num(next(iter(earn.values())))
+    try:  # per-video earnings are optional; Meta often answers code 1 for them
+        earn = first_working(g, "%s/video_insights" % video_id, [["monetization_approximate_earnings"]], period="lifetime")
+        if earn:
+            out["earnings_usd"] = num(next(iter(earn.values())))
+    except GraphError:
+        pass
     return out
 
 
