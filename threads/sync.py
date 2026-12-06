@@ -9,7 +9,7 @@ Usage (from the repo folder):
 Writes into STATS_DIR/Threads/:
     threads_posts.csv               every post with lifetime views, likes, replies, reposts, quotes, shares
     threads_profile_history.csv     one row per run: followers
-    threads_views_daily.csv         profile views per day, as far back as Threads gives it
+    threads_views_daily.csv         profile views per day, for the last 2 years
 
 The access token lasts 60 days and is refreshed automatically on every run (at most once a day),
 so it never expires while the daily schedule runs. Standard library only.
@@ -209,11 +209,11 @@ def posts_sync(g, out_dir, now, full, refresh_days):
 
 
 def views_daily(g, out_dir):
-    """Profile-level views per day. Threads keeps these from April 2024 on."""
+    """Profile-level views per day, for the last 2 years (all Threads keeps)."""
     path = out_dir / "threads_views_daily.csv"
     daily = read_existing(path, key="date")
     today = dt.datetime.now(dt.timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-    start = dt.datetime(2024, 4, 14, tzinfo=dt.timezone.utc)
+    start = today - dt.timedelta(days=728)  # Threads keeps the last 2 years
     if daily:
         start = max(start, dt.datetime.strptime(max(daily), "%Y-%m-%d").replace(tzinfo=dt.timezone.utc)
                     - dt.timedelta(days=3))

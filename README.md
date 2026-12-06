@@ -116,7 +116,7 @@ If the log shows "Operation not permitted" for the Google Drive folder, give Pyt
 | `Facebook/API/facebook_followers_daily.csv` | Page followers per day |
 | `Threads/threads_posts.csv` | Every Threads post with its latest insights |
 | `Threads/threads_profile_history.csv` | One row per sync: Threads followers |
-| `Threads/threads_views_daily.csv` | Profile views per day, from April 2024 |
+| `Threads/threads_views_daily.csv` | Profile views per day, last 2 years |
 | `followers_history.csv` | Followers per platform per day, for the dashboard |
 | `dashboard_data.csv` | All platforms combined, one row per post or story |
 
