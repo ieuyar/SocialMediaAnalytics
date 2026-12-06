@@ -37,6 +37,26 @@ python3 build_dashboard_data.py   # rebuild dashboard_data.csv with all platform
 
 For Instagram and Facebook, first drop new Meta Business Suite exports into `Instagram/Posts`, `Instagram/Stories` and `Facebook/Posts` in your stats folder.
 
+## Run it automatically every day
+
+```sh
+./schedule.sh install          # daily at 07:15; or e.g. ./schedule.sh install 06:30
+./schedule.sh status           # is it installed, and how did the last run go
+./schedule.sh remove           # stop it
+```
+
+This uses macOS launchd, so it runs on your Mac with no server. If the Mac is asleep at that time, the run happens when it next wakes. Each run syncs TikTok and rebuilds `dashboard_data.csv`, logs to `logs/`, and shows a macOS notification only if something fails. `./run_sync.sh` does the same by hand.
+
+If the log shows "Operation not permitted" for the Google Drive folder, give Python access: System Settings, then Privacy & Security, then Full Disk Access, add the Python shown by `./schedule.sh install`.
+
+### Staying in TikTok's good books
+
+- It only uses TikTok's official API with your own registered app and your own consent, which is what the API is for. No scraping, no automating the TikTok app or website.
+- One run a day is about 15 requests. Don't schedule it more often than a few times a day; numbers don't change meaningfully faster than that.
+- Keep `settings.env` and `.tokens/` private (both are git-ignored). Never put the client secret in a public place.
+- The app is in **Sandbox** mode, meant for testing with your own accounts. For long-term or client use, submit it for Production review (verify the URLs under **URL properties** first).
+- If the saved login ever expires or you revoke it in the TikTok app (Settings, Security, Apps and services), the run fails with a notification: run `python3 tiktok_sync.py login` once.
+
 ## What gets written (in `STATS_DIR`)
 
 | File | Contents |
