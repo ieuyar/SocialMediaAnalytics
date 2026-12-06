@@ -112,4 +112,5 @@ If the log shows "Operation not permitted" for the Google Drive folder, give Pyt
 
 - Formats: reels and videos are one format, `Reel`, on every platform.
 - Engagement rate base (`er_base`): the larger of reach and views for Instagram and Facebook; follower count from the latest sync for TikTok.
+- `earnings_usd`: Facebook content monetization plus Stars, from the Business Suite exports (lifetime per post as of the export).
 - TikTok's API doesn't expose reach, saves or follows per video, so those columns stay empty for TikTok.
