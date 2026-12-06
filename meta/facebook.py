@@ -160,6 +160,11 @@ def posts_sync(g, tok, out_dir, now, full, refresh_days):
     for p in posts:
         reel = reel_by_post.get(p["id"]) or reel_by_post.get(p["id"].split("_")[-1])
         vid = (reel or {}).get("id") or video_id_of(p)
+        if not reel and vid in reels:
+            reel = reels[vid]
+        if not reel and p["id"].split("_")[-1] in reels:  # a Reel's post id is often its video id
+            reel = reels[p["id"].split("_")[-1]]
+            vid = reel["id"]
         old = existing.get(p["id"], {})
         row = {k: old.get(k) for k in POST_COLUMNS}
         row.update({
@@ -174,16 +179,24 @@ def posts_sync(g, tok, out_dir, now, full, refresh_days):
         due = full or not old.get("insights_at") or parse_ts(p["created_time"]) >= cutoff
         if due and not stopped:
             try:
-                m = first_working(g, "%s/insights" % p["id"], POST_METRIC_SETS)
-                row["views"] = num(m.get("post_media_view"))
-                row["viewers"] = num(m.get("post_total_media_view_unique"))
-                row["clicks"] = num(m.get("post_clicks"))
+                m = {}
+                if row["kind"] != "reel":  # Reels have no /insights edge; their numbers are on /video_insights
+                    try:
+                        m = first_working(g, "%s/insights" % p["id"], POST_METRIC_SETS)
+                    except GraphError:
+                        # Some videos and Reels refuse /insights (code 1); try their video id, or the post id as one
+                        vid = vid or p["id"].split("_")[-1]
+                        m = {}
+                if m:
+                    row["views"] = num(m.get("post_media_view"))
+                    row["viewers"] = num(m.get("post_total_media_view_unique"))
+                    row["clicks"] = num(m.get("post_clicks"))
                 if vid:
                     vm = video_metrics(g, vid)
                     for k, v in vm.items():
                         if v is not None:
                             row[k] = v
-                    if row.get("views") in (None, 0) and vm.get("plays"):
+                    if row.get("views") in (None, "", 0) and vm.get("plays"):
                         row["views"] = vm["plays"]
                 row["insights_at"] = stamp
                 refreshed += 1
