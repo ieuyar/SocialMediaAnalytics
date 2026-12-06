@@ -33,6 +33,10 @@ POST_METRIC_SETS = [["post_media_view", "post_total_media_view_unique", "post_cl
                     ["post_media_view", "post_total_media_view_unique"], ["post_media_view"]]
 EARNINGS_METRICS = [["content_monetization_earnings"], ["page_total_monetization_earnings"],
                     ["page_content_monetization_earnings"]]
+# content_monetization_earnings comes back as an integer in 1/100,000,000 of a dollar
+# (e.g. 595000000 = $5.95). Checked against the Meta Business Suite exports.
+EARNINGS_SCALE = 1e-8
+RAW_EARNINGS_FLOOR = 10000  # no single day earns this much; a bigger stored value is still unscaled
 
 
 def read_existing(path, key="id"):
@@ -93,12 +97,25 @@ def list_posts(g, tok):
               "shares,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)")
     posts = list(g.paged("%s/posts" % tok["page_id"], fields=fields, limit=100))
     reels = {}
-    try:
-        for r in g.paged("%s/video_reels" % tok["page_id"], fields="id,description,created_time,permalink_url,post_id", limit=100):
-            reels[r["id"]] = r
-    except GraphError as e:
-        print("  couldn't list Reels separately (%s); Reels in the feed are still included." % e)
+    base = "id,description,created_time,permalink_url,post_id"
+    for fields in (base + ",likes.summary(total_count).limit(0),comments.summary(total_count).limit(0)", base):
+        try:
+            for r in g.paged("%s/video_reels" % tok["page_id"], fields=fields, limit=100):
+                reels[r["id"]] = r
+            break
+        except GraphError as e:
+            reels = {}
+            if fields == base:
+                print("  couldn't list Reels separately (%s); Reels in the feed are still included." % e)
     return posts, reels
+
+
+def reel_as_post(r):
+    """A Reel that never appears in the Page feed, shaped like a /posts item."""
+    return {"id": r["id"], "created_time": r.get("created_time"), "message": r.get("description"),
+            "permalink_url": r.get("permalink_url") or "https://www.facebook.com/reel/%s/" % r["id"],
+            "reactions": {"summary": {"total_count": ((r.get("likes") or {}).get("summary") or {}).get("total_count")}},
+            "comments": r.get("comments")}
 
 
 def video_id_of(post):
@@ -132,7 +149,9 @@ def video_metrics(g, video_id):
     except GraphError:
         return {}
     out = {
-        "plays": num(vals.get("blue_reels_play_count") or vals.get("fb_reels_total_plays") or vals.get("total_video_views")),
+        # fb_reels_total_plays counts replays, like "Views" in Meta Business Suite; take the largest count given
+        "plays": max([v for v in (num(vals.get(k)) for k in ("fb_reels_total_plays", "blue_reels_play_count",
+                                                              "total_video_views")) if v is not None], default=None),
         "viewers": num(vals.get("post_impressions_unique") or vals.get("total_video_views_unique")),
         "avg_watch_sec": num(vals.get("post_video_avg_time_watched") or vals.get("total_video_avg_time_watched")),
     }
@@ -154,13 +173,7 @@ def posts_sync(g, tok, out_dir, now, full, refresh_days):
     print("Listing posts...")
     posts, reels = list_posts(g, tok)
     reel_by_post = {r.get("post_id"): r for r in reels.values() if r.get("post_id")}
-    print("  %d posts, %d reels" % (len(posts), len(reels)))
-    path = out_dir / "facebook_posts.csv"
-    existing = read_existing(path)
-    cutoff = now - dt.timedelta(days=refresh_days)
-    stamp = now.isoformat(timespec="seconds")
-    rows, refreshed, stopped = [], 0, None
-    for p in posts:
+    def match(p):
         reel = reel_by_post.get(p["id"]) or reel_by_post.get(p["id"].split("_")[-1])
         vid = (reel or {}).get("id") or video_id_of(p)
         if not reel and vid in reels:
@@ -168,6 +181,19 @@ def posts_sync(g, tok, out_dir, now, full, refresh_days):
         if not reel and p["id"].split("_")[-1] in reels:  # a Reel's post id is often its video id
             reel = reels[p["id"].split("_")[-1]]
             vid = reel["id"]
+        return reel, vid
+
+    used = {(match(p)[0] or {}).get("id") for p in posts}
+    extra = [reel_as_post(r) for rid, r in reels.items() if rid not in used and r.get("created_time")]
+    print("  %d posts, %d reels (%d of them only on the Reels tab)" % (len(posts), len(reels), len(extra)))
+    posts = posts + extra
+    path = out_dir / "facebook_posts.csv"
+    existing = read_existing(path)
+    cutoff = now - dt.timedelta(days=refresh_days)
+    stamp = now.isoformat(timespec="seconds")
+    rows, refreshed, stopped = [], 0, None
+    for p in posts:
+        reel, vid = match(p)
         old = existing.get(p["id"], {})
         row = {k: old.get(k) for k in POST_COLUMNS}
         row.update({
@@ -221,6 +247,9 @@ def posts_sync(g, tok, out_dir, now, full, refresh_days):
 def earnings_sync(g, tok, out_dir):
     path = out_dir / "facebook_earnings_daily.csv"
     daily = read_existing(path, key="date")
+    for r in daily.values():  # files written before the unit fix hold raw values
+        if float(r["earnings_usd"] or 0) >= RAW_EARNINGS_FLOOR:
+            r["earnings_usd"] = round(float(r["earnings_usd"]) * EARNINGS_SCALE, 4)
     today = dt.datetime.now(dt.timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     start = today - dt.timedelta(days=730)
     if daily:
@@ -237,6 +266,8 @@ def earnings_sync(g, tok, out_dir):
             for item in resp.get("data", []):
                 for v in item.get("values", []):
                     value = num(v.get("value"))
+                    if value is not None and metrics[0] == "content_monetization_earnings":
+                        value *= EARNINGS_SCALE
                     if v.get("end_time") and value is not None:
                         t = dt.datetime.strptime(v["end_time"][:19], "%Y-%m-%dT%H:%M:%S") - dt.timedelta(hours=12)
                         daily[t.strftime("%Y-%m-%d")] = {"date": t.strftime("%Y-%m-%d"), "earnings_usd": round(value, 4)}
