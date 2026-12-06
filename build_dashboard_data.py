@@ -156,7 +156,7 @@ def merge(exports, api):
     by_id = {r["id"]: r for r in exports}
     for r in api:
         old = by_id.get(r["id"], {})
-        by_id[r["id"]] = {**old, **{k: v for k, v in r.items() if v is not None and v != ""}}
+        by_id[r["id"]] = {**r, **old, **{k: v for k, v in r.items() if v is not None and v != ""}}
     return list(by_id.values())
 
 
