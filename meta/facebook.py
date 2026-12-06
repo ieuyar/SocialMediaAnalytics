@@ -36,7 +36,6 @@ EARNINGS_METRICS = [["content_monetization_earnings"], ["page_total_monetization
 # content_monetization_earnings comes back as an integer in 1/100,000,000 of a dollar
 # (e.g. 595000000 = $5.95). Checked against the Meta Business Suite exports.
 EARNINGS_SCALE = 1e-8
-RAW_EARNINGS_FLOOR = 10000  # no single day earns this much; a bigger stored value is still unscaled
 
 
 def read_existing(path, key="id"):
@@ -247,9 +246,6 @@ def posts_sync(g, tok, out_dir, now, full, refresh_days):
 def earnings_sync(g, tok, out_dir):
     path = out_dir / "facebook_earnings_daily.csv"
     daily = read_existing(path, key="date")
-    for r in daily.values():  # files written before the unit fix hold raw values
-        if float(r["earnings_usd"] or 0) >= RAW_EARNINGS_FLOOR:
-            r["earnings_usd"] = round(float(r["earnings_usd"]) * EARNINGS_SCALE, 4)
     today = dt.datetime.now(dt.timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     start = today - dt.timedelta(days=730)
     if daily:
