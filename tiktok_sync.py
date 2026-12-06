@@ -36,13 +36,14 @@ VIDEO_LIST_URL = "https://open.tiktokapis.com/v2/video/list/"
 
 TOKEN_FILE = ROOT / ".tokens" / "tiktok.json"
 
-USER_FIELDS = ["open_id", "username", "display_name", "follower_count", "following_count", "likes_count", "video_count"]
+# username needs the extra user.info.profile scope, so it's left out
+USER_FIELDS = ["open_id", "display_name", "follower_count", "following_count", "likes_count", "video_count"]
 VIDEO_FIELDS = ["id", "create_time", "title", "video_description", "duration", "share_url",
                 "view_count", "like_count", "comment_count", "share_count"]
 
 VIDEO_COLUMNS = ["video_id", "published_at", "date", "year", "month", "weekday", "hour", "duration_sec",
                  "views", "likes", "comments", "shares", "caption", "link"]
-PROFILE_COLUMNS = ["fetched_at", "username", "display_name", "followers", "following", "total_likes", "video_count"]
+PROFILE_COLUMNS = ["fetched_at", "display_name", "followers", "following", "total_likes", "video_count"]
 
 
 # ---------- HTTP ----------
@@ -127,10 +128,17 @@ def http(method, url, data=None, headers=None, form=False):
         sys.exit("Couldn't reach TikTok: %s" % e.reason)
 
 
-def check_api(resp, what):
+class ApiError(Exception):
+    pass
+
+
+def check_api(resp, what, fatal=True):
     err = resp.get("error") or {}
     if isinstance(err, dict) and err.get("code") not in (None, "", "ok"):
-        sys.exit("%s failed: %s (%s)" % (what, err.get("code"), err.get("message")))
+        msg = "%s failed: %s (%s)" % (what, err.get("code"), err.get("message"))
+        if not fatal:
+            raise ApiError(msg)
+        sys.exit(msg)
     if "error" in resp and isinstance(resp["error"], str):  # token endpoint style
         sys.exit("%s failed: %s (%s)" % (what, resp.get("error"), resp.get("error_description")))
     return resp
@@ -214,7 +222,11 @@ def access_token(settings):
 
 def fetch_profile(token):
     url = USER_URL + "?fields=" + ",".join(USER_FIELDS)
-    resp = check_api(http("GET", url, headers={"Authorization": "Bearer " + token}), "Profile")
+    try:
+        resp = check_api(http("GET", url, headers={"Authorization": "Bearer " + token}), "Profile", fatal=False)
+    except ApiError as e:
+        print("  Skipping profile stats: %s" % e)
+        return {}
     return (resp.get("data") or {}).get("user") or {}
 
 
@@ -261,12 +273,13 @@ def sync(settings):
     print("Fetching profile...")
     user = fetch_profile(token)
     now = dt.datetime.now(tz)
-    append_csv(out_dir / "tiktok_profile_history.csv", {
-        "fetched_at": now.isoformat(timespec="seconds"),
-        "username": user.get("username"), "display_name": user.get("display_name"),
-        "followers": user.get("follower_count"), "following": user.get("following_count"),
-        "total_likes": user.get("likes_count"), "video_count": user.get("video_count"),
-    }, PROFILE_COLUMNS)
+    if user:
+        append_csv(out_dir / "tiktok_profile_history.csv", {
+            "fetched_at": now.isoformat(timespec="seconds"),
+            "display_name": user.get("display_name"),
+            "followers": user.get("follower_count"), "following": user.get("following_count"),
+            "total_likes": user.get("likes_count"), "video_count": user.get("video_count"),
+        }, PROFILE_COLUMNS)
 
     print("Fetching videos...")
     rows = sorted((to_row(v, tz) for v in fetch_videos(token)), key=lambda r: r["date"])
@@ -274,7 +287,7 @@ def sync(settings):
     write_csv(out_dir / "history" / ("videos_%s.csv" % now.strftime("%Y-%m-%d")), rows, VIDEO_COLUMNS)
 
     total = sum(int(r["views"] or 0) for r in rows)
-    print("\nDone: %d videos, %s lifetime views, %s followers." % (len(rows), format(total, ","), user.get("follower_count")))
+    print("\nDone: %d videos, %s lifetime views, %s followers." % (len(rows), format(total, ","), user.get("follower_count", "?")))
     if user.get("video_count") and len(rows) < int(user["video_count"]):
         print("Note: TikTok reports %s videos but returned %d. The API only lists public videos."
               % (user["video_count"], len(rows)))
