@@ -8,6 +8,7 @@ Reads from STATS_DIR:
     TikTok/tiktok_videos.csv                         written by tiktok/sync.py
 Writes:
     STATS_DIR/dashboard_data.csv                     one row per post or story
+    STATS_DIR/followers_history.csv                  follower count per platform per sync
 
 Usage:
     python3 build_dashboard_data.py
@@ -159,6 +160,28 @@ def merge(exports, api):
     return list(by_id.values())
 
 
+FOLLOWER_SOURCES = [("TikTok", "TikTok/tiktok_profile_history.csv"),
+                    ("Instagram", "Instagram/API/instagram_profile_history.csv"),
+                    ("Facebook", "Facebook/API/facebook_page_history.csv")]
+
+
+def followers_history(base):
+    """One row per platform per day (the day's last sync), from each sync's profile history."""
+    by_day = {}
+    for platform, rel in FOLLOWER_SOURCES:
+        f = base / rel
+        if not f.exists():
+            continue
+        with open(f, encoding="utf-8", newline="") as fh:
+            for r in csv.DictReader(fh):
+                n = num(r.get("followers"))
+                if n is None or not r.get("fetched_at"):
+                    continue
+                by_day[(platform, r["fetched_at"][:10])] = {
+                    "date": r["fetched_at"][:10], "platform": platform, "followers": int(n)}
+    return sorted(by_day.values(), key=lambda r: (r["date"], r["platform"]))
+
+
 def main():
     settings = load_settings()
     base = stats_dir(settings)
@@ -166,6 +189,13 @@ def main():
     rows = merge(meta_rows(base), instagram_api_rows(base, tz)) + tiktok_rows(base)
     rows.sort(key=lambda r: r["date"])
     write_csv(base / "dashboard_data.csv", [{k: clean(v) for k, v in r.items()} for r in rows], COLUMNS)
+    fol = followers_history(base)
+    write_csv(base / "followers_history.csv", fol, ["date", "platform", "followers"])
+    latest = {}
+    for r in fol:
+        latest[r["platform"]] = r["followers"]
+    for p, n in sorted(latest.items()):
+        print("%-10s followers %s" % (p, format(n, ",")))
     counts = Counter((r["platform"], r["content"]) for r in rows)
     for (p, c), n in sorted(counts.items()):
         views = sum(r["views"] or 0 for r in rows if r["platform"] == p and r["content"] == c)
