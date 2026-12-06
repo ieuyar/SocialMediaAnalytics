@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Combine Instagram, Facebook and TikTok data into one dashboard_data.csv.
+
+Reads from STATS_DIR:
+    Instagram/Posts/*.csv, Instagram/Stories/*.csv   Meta Business Suite exports
+    Facebook/Posts/*.csv                             Meta Business Suite exports
+    TikTok/tiktok_videos.csv                         written by tiktok_sync.py
+Writes:
+    STATS_DIR/dashboard_data.csv                     one row per post or story
+
+Usage:
+    python3 build_dashboard_data.py
+"""
+import csv
+import datetime as dt
+from collections import Counter
+
+from common import load_settings, stats_dir, write_csv
+
+COLUMNS = ["id", "platform", "content", "format", "date", "year", "month", "weekday", "hour",
+           "views", "reach", "likes", "comments", "shares", "saves", "follows", "profile_visits",
+           "replies", "link_clicks", "watch_hours", "duration_sec", "caption", "link"]
+
+META_FORMATS = {"IG reel": "Reel", "IG carousel": "Carousel", "IG image": "Photo", "IG video": "Video",
+                "IG story": "Story", "Reel": "Reel", "Reels": "Reel", "Photo": "Photo", "Photos": "Photo",
+                "Videos": "Video", "Video": "Video", "Links": "Link", "Link": "Link", "Content": "Other"}
+
+
+def num(x):
+    try:
+        return float(str(x).replace(",", ""))
+    except (TypeError, ValueError):
+        return None
+
+
+def first(d, *keys):
+    for k in keys:
+        v = num(d.get(k))
+        if v is not None:
+            return v
+    return None
+
+
+def clean(v):
+    return int(v) if isinstance(v, float) and v.is_integer() else v
+
+
+def meta_rows(base):
+    rows = {}
+    sources = [("Instagram", "Post", base / "Instagram" / "Posts"),
+               ("Instagram", "Story", base / "Instagram" / "Stories"),
+               ("Facebook", "Post", base / "Facebook" / "Posts")]
+    for platform, content, folder in sources:
+        for f in sorted(folder.glob("*.csv")) if folder.exists() else []:
+            with open(f, encoding="utf-8-sig", newline="") as fh:
+                for d in csv.DictReader(fh):
+                    if not d.get("Post ID") or not d.get("Publish time"):
+                        continue
+                    cands = [v for v in (num(d.get("Views")), num(d.get("Plays")), num(d.get("Impressions"))) if v is not None]
+                    views = max(cands) if cands else None
+                    t = dt.datetime.strptime(d["Publish time"], "%m/%d/%Y %H:%M")
+                    ptype = d.get("Post type") or ""
+                    sec = num(d.get("Seconds viewed"))
+                    r = {
+                        "id": ("IG" if platform == "Instagram" else "FB") + d["Post ID"],
+                        "platform": platform, "content": content, "format": META_FORMATS.get(ptype, ptype or "Other"),
+                        "date": t.strftime("%Y-%m-%d"), "year": t.strftime("%Y"), "month": t.strftime("%m"),
+                        "weekday": t.strftime("%a"), "hour": t.hour, "views": views,
+                        "reach": first(d, "Reach", "Viewers"), "likes": first(d, "Likes", "Reactions"),
+                        "comments": first(d, "Comments"), "shares": first(d, "Shares"), "saves": first(d, "Saves"),
+                        "follows": first(d, "Follows", "Net follows"), "profile_visits": first(d, "Profile visits"),
+                        "replies": first(d, "Replies"), "link_clicks": first(d, "Link clicks", "Link Clicks"),
+                        "watch_hours": round(sec / 3600, 2) if sec is not None else None,
+                        "duration_sec": first(d, "Duration (sec)"),
+                        "caption": " ".join((d.get("Description") or d.get("Title") or "").split())[:100],
+                        "link": d.get("Permalink") or "",
+                    }
+                    key = (platform, d["Post ID"])
+                    old = rows.get(key)
+                    if old is None or (views or -1) >= (old["views"] or -1):
+                        rows[key] = r
+    return list(rows.values())
+
+
+def tiktok_rows(base):
+    f = base / "TikTok" / "tiktok_videos.csv"
+    if not f.exists():
+        print("No TikTok/tiktok_videos.csv yet (run tiktok_sync.py first). Skipping TikTok.")
+        return []
+    out = []
+    with open(f, encoding="utf-8", newline="") as fh:
+        for d in csv.DictReader(fh):
+            out.append({
+                "id": "TT" + d["video_id"], "platform": "TikTok", "content": "Post", "format": "Video",
+                "date": d["date"], "year": d["year"], "month": d["month"], "weekday": d["weekday"], "hour": d["hour"],
+                "views": num(d["views"]), "likes": num(d["likes"]), "comments": num(d["comments"]),
+                "shares": num(d["shares"]), "duration_sec": num(d["duration_sec"]),
+                "caption": (d.get("caption") or "")[:100], "link": d.get("link") or "",
+            })
+    return out
+
+
+def main():
+    base = stats_dir(load_settings())
+    rows = meta_rows(base) + tiktok_rows(base)
+    rows.sort(key=lambda r: r["date"])
+    write_csv(base / "dashboard_data.csv", [{k: clean(v) for k, v in r.items()} for r in rows], COLUMNS)
+    counts = Counter((r["platform"], r["content"]) for r in rows)
+    for (p, c), n in sorted(counts.items()):
+        views = sum(r["views"] or 0 for r in rows if r["platform"] == p and r["content"] == c)
+        print("%-10s %-6s %5d rows  %15s views" % (p, c, n, format(int(views), ",")))
+    print("Wrote %s (%d rows)" % (base / "dashboard_data.csv", len(rows)))
+
+
+if __name__ == "__main__":
+    main()

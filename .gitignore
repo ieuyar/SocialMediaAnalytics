@@ -1,0 +1,12 @@
+# Secrets and saved login: never commit
+settings.env
+.tokens/
+
+# Data stays in your Social Media Statistics folder, not in git
+*.csv
+*.xlsx
+output/
+
+__pycache__/
+*.pyc
+.DS_Store
