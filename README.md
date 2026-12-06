@@ -37,14 +37,16 @@ Standard library only. Needs Python 3.9 or newer (`python3 --version`).
 
 ## Connecting Instagram (Meta) once
 
-1. Meta for Developers: create an app (use case **Other**, type **Business**), keep it in **Development** mode, and add the **Instagram** product (API setup with Facebook login). Put the **App ID** and **App Secret** (App settings, Basic) in `settings.env`.
-2. Open **Graph API Explorer** (developers.facebook.com/tools/explorer), choose your app, **Get User Access Token**, and tick:
-   `pages_show_list`, `pages_read_engagement`, `read_insights`, `business_management`, `instagram_basic`, `instagram_manage_insights`.
-   Click **Generate Access Token** and approve your Page and Instagram account.
-3. Copy the token and run `python3 meta/login.py`. Paste it into Terminal (input is hidden), never into a chat or a file.
-4. Run `python3 meta/instagram.py --full` for the first full pull.
+1. Meta for Developers: create an app (use case **Other**, type **Business**), keep it in **Development** mode, and add the **Instagram** product. Put the **App ID** and **App Secret** (App settings, Basic) in `settings.env`.
+2. Make sure the app belongs to your business portfolio (App settings, Basic, **Business portfolio**).
+3. In **Meta Business Suite**, go to **Settings**, then **Users**, then **System users**, and **Add** one (for example `analytics-sync`, role Admin).
+4. On that system user, **Assign assets**: your Facebook Page, your Instagram account, and the app. Give it full control or at least the insights/analytics access.
+5. Click **Generate new token**: pick the app, set expiry to **Never**, and tick
+   `business_management`, `pages_show_list`, `pages_read_engagement`, `read_insights`, `instagram_basic`, `instagram_manage_insights`.
+6. Copy the token and run `python3 meta/login.py`. Paste it into Terminal (input is hidden), never into a chat or a file.
+7. Run `python3 meta/instagram.py --full` for the first full pull.
 
-The saved Page token doesn't expire while you stay admin of the Page and keep the app. Meta only shares story insights for 24 hours, so stories are collected by the daily run while they're live; your old Business Suite story exports stay in the dashboard as history.
+The system-user token never expires; nothing needs renewing. (A User Access Token from Graph API Explorer also works; the script swaps it for a long-lived one.) Meta only shares story insights for 24 hours, so stories are collected by the daily run while they're live; your old Business Suite story exports stay in the dashboard as history.
 
 ## Getting fresh numbers
 
