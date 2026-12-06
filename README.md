@@ -5,7 +5,9 @@ Pulls statistics for Etem Visuals' social accounts into CSV files for the analyt
 | Folder / file | What it does | Status |
 |---|---|---|
 | `tiktok/sync.py` | Every TikTok video with lifetime views, likes, comments and shares, plus a follower snapshot (TikTok Login Kit, `video.list`) | Live |
-| `instagram/`, `facebook/` | Same for Instagram and the Facebook Page (Meta Graph API) | Planned. Until then, use Meta Business Suite exports |
+| `meta/instagram.py` | Every Instagram post, reel and story with views, reach, likes, comments, shares, saves, follows (Meta Graph API) | Live |
+| `meta/login.py` | Connects the Meta app to your Page and Instagram, once | Live |
+| `meta/facebook.py` | Same for the Facebook Page | Planned. Until then, use Business Suite exports |
 | `build_dashboard_data.py` | Merges all platforms into one `dashboard_data.csv` | Live |
 | `run_sync.sh` | Runs every sync, then the merge. Used by the daily schedule | Live |
 | `schedule.sh` | Installs the daily run on your Mac (launchd) | Live |
@@ -33,12 +35,24 @@ Standard library only. Needs Python 3.9 or newer (`python3 --version`).
    ```
    Your browser opens TikTok. Approve, and TikTok sends you to etemvisuals.com with `?code=...` in the address bar. Copy that **whole address** and paste it into Terminal. The login is saved in `.tokens/tiktok.json` (git-ignored) and renews itself.
 
+## Connecting Instagram (Meta) once
+
+1. Meta for Developers: create an app (use case **Other**, type **Business**), keep it in **Development** mode, and add the **Instagram** product (API setup with Facebook login). Put the **App ID** and **App Secret** (App settings, Basic) in `settings.env`.
+2. Open **Graph API Explorer** (developers.facebook.com/tools/explorer), choose your app, **Get User Access Token**, and tick:
+   `pages_show_list`, `pages_read_engagement`, `read_insights`, `business_management`, `instagram_basic`, `instagram_manage_insights`.
+   Click **Generate Access Token** and approve your Page and Instagram account.
+3. Copy the token and run `python3 meta/login.py`. Paste it into Terminal (input is hidden), never into a chat or a file.
+4. Run `python3 meta/instagram.py --full` for the first full pull.
+
+The saved Page token doesn't expire while you stay admin of the Page and keep the app. Meta only shares story insights for 24 hours, so stories are collected by the daily run while they're live; your old Business Suite story exports stay in the dashboard as history.
+
 ## Getting fresh numbers
 
 By hand:
 ```sh
 ./run_sync.sh                     # all platforms, then dashboard_data.csv
 python3 tiktok/sync.py            # or just TikTok
+python3 meta/instagram.py         # or just Instagram (add --full to refresh every post)
 python3 build_dashboard_data.py   # or just the merge
 ```
 
@@ -59,7 +73,8 @@ If the log shows "Operation not permitted" for the Google Drive folder, give Pyt
 ### Staying in the platforms' good books
 
 - Only official APIs, with your own registered apps and your own consent. No scraping, no automating the apps or websites.
-- One run a day is about 15 TikTok requests. Don't schedule it more than a few times a day; the numbers don't change meaningfully faster than that.
+- One run a day is about 15 TikTok requests, and for Instagram one request per recent post plus a few. The Instagram sync reads Meta's usage headers and stops at 75% of the limit; the next run carries on.
+- Don't schedule it more than a few times a day; the numbers don't change meaningfully faster than that.
 - Keep `settings.env` and `.tokens/` private (both are git-ignored).
 - The TikTok app is in **Sandbox** mode, meant for testing with your own accounts. For long-term or client use, submit it for Production review (verify the URLs under **URL properties** first).
 - If a saved login expires or you revoke it (TikTok app: Settings, Security, Apps and services), the run fails with a notification. Run `python3 tiktok/sync.py login` once.
@@ -71,6 +86,9 @@ If the log shows "Operation not permitted" for the Google Drive folder, give Pyt
 | `TikTok/tiktok_videos.csv` | Every public video with its current lifetime stats |
 | `TikTok/tiktok_profile_history.csv` | One row per sync: followers, following, total likes, video count |
 | `TikTok/history/videos_YYYY-MM-DD.csv` | Dated copy of each sync, to track how videos grow |
+| `Instagram/API/instagram_posts.csv` | Every post and reel with its latest insights |
+| `Instagram/API/instagram_stories.csv` | Every story collected while live |
+| `Instagram/API/instagram_profile_history.csv` | One row per sync: followers, following, media count |
 | `dashboard_data.csv` | All platforms combined, one row per post or story |
 
 ## Troubleshooting

@@ -2,7 +2,8 @@
 """Combine Instagram, Facebook and TikTok data into one dashboard_data.csv.
 
 Reads from STATS_DIR:
-    Instagram/Posts/*.csv, Instagram/Stories/*.csv   Meta Business Suite exports
+    Instagram/Posts/*.csv, Instagram/Stories/*.csv   Meta Business Suite exports (history)
+    Instagram/API/*.csv                              written by meta/instagram.py (wins over exports)
     Facebook/Posts/*.csv                             Meta Business Suite exports
     TikTok/tiktok_videos.csv                         written by tiktok/sync.py
 Writes:
@@ -14,6 +15,7 @@ Usage:
 import csv
 import datetime as dt
 from collections import Counter
+from zoneinfo import ZoneInfo
 
 from common import load_settings, stats_dir, write_csv
 
@@ -113,9 +115,55 @@ def tiktok_rows(base):
     return out
 
 
+IG_API_FORMATS = {"CAROUSEL_ALBUM": "Carousel", "IMAGE": "Photo", "VIDEO": "Reel"}
+
+
+def instagram_api_rows(base, tz):
+    """Rows from meta/instagram.py. Same ids as the Business Suite exports."""
+    out = []
+    for name, content in (("instagram_posts.csv", "Post"), ("instagram_stories.csv", "Story")):
+        f = base / "Instagram" / "API" / name
+        if not f.exists():
+            continue
+        with open(f, encoding="utf-8", newline="") as fh:
+            for d in csv.DictReader(fh):
+                if not d.get("id") or not d.get("timestamp"):
+                    continue
+                t = dt.datetime.strptime(d["timestamp"], "%Y-%m-%dT%H:%M:%S%z").astimezone(tz)
+                if content == "Story":
+                    fmt = "Story"
+                elif d.get("product_type") == "REELS":
+                    fmt = "Reel"
+                else:
+                    fmt = IG_API_FORMATS.get(d.get("media_type"), "Other")
+                views, reach = num(d.get("views")), num(d.get("reach"))
+                out.append({
+                    "id": "IG" + d["id"], "platform": "Instagram", "content": content, "format": fmt,
+                    "date": t.strftime("%Y-%m-%d"), "year": t.strftime("%Y"), "month": t.strftime("%m"),
+                    "weekday": t.strftime("%a"), "hour": t.hour, "views": views, "reach": reach,
+                    "likes": num(d.get("likes")), "comments": num(d.get("comments")), "shares": num(d.get("shares")),
+                    "saves": num(d.get("saves")), "follows": num(d.get("follows")),
+                    "profile_visits": num(d.get("profile_visits")), "replies": num(d.get("replies")),
+                    "er_base": max([v for v in (reach, views) if v is not None], default=None),
+                    "caption": (d.get("caption") or "")[:100], "link": d.get("permalink") or "",
+                })
+    return out
+
+
+def merge(exports, api):
+    """API rows replace export rows with the same id; a metric the API lacks keeps the export's value."""
+    by_id = {r["id"]: r for r in exports}
+    for r in api:
+        old = by_id.get(r["id"], {})
+        by_id[r["id"]] = {**old, **{k: v for k, v in r.items() if v is not None and v != ""}}
+    return list(by_id.values())
+
+
 def main():
-    base = stats_dir(load_settings())
-    rows = meta_rows(base) + tiktok_rows(base)
+    settings = load_settings()
+    base = stats_dir(settings)
+    tz = ZoneInfo(settings.get("TIMEZONE") or "Europe/Amsterdam")
+    rows = merge(meta_rows(base), instagram_api_rows(base, tz)) + tiktok_rows(base)
     rows.sort(key=lambda r: r["date"])
     write_csv(base / "dashboard_data.csv", [{k: clean(v) for k, v in r.items()} for r in rows], COLUMNS)
     counts = Counter((r["platform"], r["content"]) for r in rows)
