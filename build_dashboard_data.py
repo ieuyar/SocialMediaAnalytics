@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Combine Instagram, Facebook and TikTok data into one dashboard_data.csv.
+"""Combine Instagram, Facebook, TikTok and Threads data into one dashboard_data.csv.
 
 Reads from STATS_DIR:
     Instagram/Posts/*.csv, Instagram/Stories/*.csv   Meta Business Suite exports (history)
@@ -7,6 +7,7 @@ Reads from STATS_DIR:
     Facebook/API/facebook_posts.csv                  written by meta/facebook.py
     Facebook/Posts/*.csv                             Meta Business Suite exports
     TikTok/tiktok_videos.csv                         written by tiktok/sync.py
+    Threads/threads_posts.csv                        written by threads/sync.py
 Writes:
     STATS_DIR/dashboard_data.csv                     one row per post or story
     STATS_DIR/followers_history.csv                  follower count per platform per sync
@@ -132,6 +133,36 @@ def tiktok_rows(base):
     return out
 
 
+THREADS_FORMATS = {"TEXT_POST": "Text", "IMAGE": "Photo", "VIDEO": "Reel", "CAROUSEL_ALBUM": "Carousel",
+                   "AUDIO": "Audio"}
+
+
+def threads_rows(base, tz):
+    """Threads posts. Replies count as comments; reposts, quotes and shares count as shares.
+    Engagement rate uses views as its base (Threads has no reach per post)."""
+    f = base / "Threads" / "threads_posts.csv"
+    if not f.exists():
+        return []
+    out = []
+    with open(f, encoding="utf-8", newline="") as fh:
+        for d in csv.DictReader(fh):
+            if not d.get("id") or not d.get("timestamp"):
+                continue
+            t = dt.datetime.strptime(d["timestamp"], "%Y-%m-%dT%H:%M:%S%z").astimezone(tz)
+            shares = [num(d.get(k)) for k in ("reposts", "quotes", "shares")]
+            views = num(d.get("views"))
+            out.append({
+                "id": "TH" + d["id"], "platform": "Threads", "content": "Post",
+                "format": THREADS_FORMATS.get(d.get("media_type"), "Other"),
+                "date": t.strftime("%Y-%m-%d"), "year": t.strftime("%Y"), "month": t.strftime("%m"),
+                "weekday": t.strftime("%a"), "hour": t.hour, "views": views, "likes": num(d.get("likes")),
+                "comments": num(d.get("replies")),
+                "shares": sum(v for v in shares if v is not None) if any(v is not None for v in shares) else None,
+                "er_base": views or None, "caption": (d.get("text") or "")[:100], "link": d.get("permalink") or "",
+            })
+    return out
+
+
 IG_API_FORMATS = {"CAROUSEL_ALBUM": "Carousel", "IMAGE": "Photo", "VIDEO": "Reel"}
 
 
@@ -230,7 +261,8 @@ def merge(exports, api):
 
 FOLLOWER_SOURCES = [("TikTok", "TikTok/tiktok_profile_history.csv"),
                     ("Instagram", "Instagram/API/instagram_profile_history.csv"),
-                    ("Facebook", "Facebook/API/facebook_page_history.csv")]
+                    ("Facebook", "Facebook/API/facebook_page_history.csv"),
+                    ("Threads", "Threads/threads_profile_history.csv")]
 
 
 DAILY_FOLLOWER_SOURCES = [("Instagram", "Instagram/API/instagram_followers_daily.csv"),
@@ -267,7 +299,7 @@ def main():
     base = stats_dir(settings)
     tz = ZoneInfo(settings.get("TIMEZONE") or "Europe/Amsterdam")
     exports = meta_rows(base)
-    rows = merge(exports, instagram_api_rows(base, tz) + facebook_api_rows(base, tz, exports)) + tiktok_rows(base)
+    rows = merge(exports, instagram_api_rows(base, tz) + facebook_api_rows(base, tz, exports)) + tiktok_rows(base) + threads_rows(base, tz)
     rows.sort(key=lambda r: r["date"])
     write_csv(base / "dashboard_data.csv", [{k: clean(v) for k, v in r.items()} for r in rows], COLUMNS)
     fol = followers_history(base)

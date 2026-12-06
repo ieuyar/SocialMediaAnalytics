@@ -18,6 +18,10 @@ PY="${PYTHON:-$(cat .python-path 2>/dev/null || command -v python3)}"
     if [ "$(date +%u)" -eq 7 ]; then "$PY" meta/facebook.py --full || ok=0; else "$PY" meta/facebook.py || ok=0; fi
     "$PY" meta/followers.py || ok=0
   fi
+  # Threads: skipped until threads/sync.py login has been run
+  if [ -f .tokens/threads.json ]; then
+    if [ "$(date +%u)" -eq 7 ]; then "$PY" threads/sync.py --full || ok=0; else "$PY" threads/sync.py || ok=0; fi
+  fi
   # Rebuild even if one platform failed, so the others stay current
   "$PY" build_dashboard_data.py || ok=0
   if [ "$ok" -eq 1 ]; then

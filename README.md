@@ -9,6 +9,7 @@ Pulls statistics for Etem Visuals' social accounts into CSV files for the analyt
 | `meta/login.py` | Connects the Meta app to your Page and Instagram, once | Live |
 | `meta/followers.py` | Daily follower history: Instagram's last ~30 days (rebuilt from daily gains), the Facebook Page up to 2 years back | Live |
 | `meta/facebook.py` | Facebook Page: followers, every post and reel with views, viewers, reactions, comments, shares, clicks, watch time, earnings | Live |
+| `threads/sync.py` | Threads: followers, every post with views, likes, replies, reposts, quotes, shares, and daily profile views (Threads API) | Live |
 | `build_dashboard_data.py` | Merges all platforms into one `dashboard_data.csv` | Live |
 | `run_sync.sh` | Runs every sync, then the merge. Used by the daily schedule | Live |
 | `schedule.sh` | Installs the daily run on your Mac (launchd) | Live |
@@ -49,6 +50,19 @@ Standard library only. Needs Python 3.9 or newer (`python3 --version`).
 
 The system-user token never expires; nothing needs renewing. (A User Access Token from Graph API Explorer also works; the script swaps it for a long-lived one.) Meta only shares story insights for 24 hours, so stories are collected by the daily run while they're live; your old Business Suite story exports stay in the dashboard as history.
 
+## Connecting Threads once
+
+Threads has its own API with its own login, separate from the Meta app above.
+
+1. Meta for Developers, **Create app**, use case **Access the Threads API** (call it e.g. "Etem Visuals Threads"). Keep it in Development mode.
+2. **Use cases**, then **Access the Threads API**, then **Permissions**: make sure `threads_basic` and `threads_manage_insights` are added.
+3. Same use case, **Settings**: add `https://etemvisuals.com/` to **Redirect callback URLs** (also fill in the uninstall and delete callback URLs; the same address is fine). Copy the **Threads app ID** and **Threads app secret** into `settings.env` as `THREADS_APP_ID` and `THREADS_APP_SECRET`.
+4. **App roles**, then **Roles**, then **Add people**, role **Threads Tester**, your Threads username. Then accept the invite on Threads: profile, **Settings**, **Account**, **Website permissions**, **Invites**.
+5. Run `python3 threads/sync.py login`, allow access, and paste the address Threads sends you to (with `?code=...`) into Terminal.
+6. Run `python3 threads/sync.py --full` for the first pull.
+
+The token lasts 60 days and each daily run renews it, so it only needs logging in again if the Mac doesn't run the sync for two months.
+
 ## Getting fresh numbers
 
 By hand:
@@ -57,6 +71,7 @@ By hand:
 python3 tiktok/sync.py            # or just TikTok
 python3 meta/instagram.py         # or just Instagram (add --full to refresh every post)
 python3 meta/facebook.py          # or just the Facebook Page (add --full to refresh every post)
+python3 threads/sync.py           # or just Threads (add --full to refresh every post)
 python3 meta/followers.py         # follower history (Instagram ~30 days back, Facebook up to 2 years)
 python3 build_dashboard_data.py   # or just the merge
 ```
@@ -99,6 +114,9 @@ If the log shows "Operation not permitted" for the Google Drive folder, give Pyt
 | `Facebook/API/facebook_page_history.csv` | One row per sync: Page followers and likes |
 | `Instagram/API/instagram_followers_daily.csv` | Followers per day, rebuilt from daily gains (approximate: unfollows aren't in Meta's daily metric) |
 | `Facebook/API/facebook_followers_daily.csv` | Page followers per day |
+| `Threads/threads_posts.csv` | Every Threads post with its latest insights |
+| `Threads/threads_profile_history.csv` | One row per sync: Threads followers |
+| `Threads/threads_views_daily.csv` | Profile views per day, from April 2024 |
 | `followers_history.csv` | Followers per platform per day, for the dashboard |
 | `dashboard_data.csv` | All platforms combined, one row per post or story |
 
