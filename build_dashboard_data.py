@@ -127,7 +127,8 @@ def tiktok_rows(base):
             out.append({
                 "id": "TT" + d["video_id"], "platform": "TikTok", "content": "Post", "format": "Reel",
                 "date": d["date"], "year": d["year"], "month": d["month"], "weekday": d["weekday"], "hour": d["hour"],
-                "views": num(d["views"]), "likes": num(d["likes"]), "comments": num(d["comments"]),
+                # TikTok's API has no reach; views stand in for it, so reach totals and charts include TikTok
+                "views": num(d["views"]), "reach": num(d["views"]), "likes": num(d["likes"]), "comments": num(d["comments"]),
                 "shares": num(d["shares"]), "duration_sec": num(d["duration_sec"]), "er_base": followers,
                 "caption": (d.get("caption") or "")[:100], "link": d.get("link") or "",
             })
