@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Combine Instagram, Facebook, TikTok and Threads data into one dashboard_data.csv.
+"""Combine Instagram, Facebook, TikTok, Threads and YouTube data into one dashboard_data.csv.
 
 Reads from STATS_DIR:
     Instagram/Posts/*.csv, Instagram/Stories/*.csv   Meta Business Suite exports (history)
@@ -8,6 +8,7 @@ Reads from STATS_DIR:
     Facebook/Posts/*.csv                             Meta Business Suite exports
     TikTok/tiktok_videos.csv                         written by tiktok/sync.py
     Threads/threads_posts.csv                        written by threads/sync.py
+    YouTube/youtube_videos.csv                       written by youtube/sync.py
 Writes:
     STATS_DIR/dashboard_data.csv                     one row per post or story
     STATS_DIR/followers_history.csv                  follower count per platform per sync
@@ -163,6 +164,33 @@ def threads_rows(base, tz):
     return out
 
 
+def youtube_rows(base, tz):
+    """YouTube videos and Shorts. Shorts count as Reel (short vertical video, as on the other platforms),
+    longer uploads as Video. Engagement rate uses views as its base. Follows are subscribers gained from the video."""
+    f = base / "YouTube" / "youtube_videos.csv"
+    if not f.exists():
+        return []
+    out = []
+    with open(f, encoding="utf-8", newline="") as fh:
+        for d in csv.DictReader(fh):
+            if not d.get("video_id") or not d.get("published_at"):
+                continue
+            t = dt.datetime.strptime(d["published_at"][:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.timezone.utc).astimezone(tz)
+            views, minutes = num(d.get("views")), num(d.get("watch_minutes"))
+            out.append({
+                "id": "YT" + d["video_id"], "platform": "YouTube", "content": "Post",
+                "format": "Reel" if d.get("kind") == "short" else "Video",
+                "date": t.strftime("%Y-%m-%d"), "year": t.strftime("%Y"), "month": t.strftime("%m"),
+                "weekday": t.strftime("%a"), "hour": t.hour, "views": views, "likes": num(d.get("likes")),
+                "comments": num(d.get("comments")), "shares": num(d.get("shares")), "follows": num(d.get("subs_gained")),
+                "watch_hours": round(minutes / 60, 2) if minutes is not None else None,
+                "duration_sec": num(d.get("duration_sec")), "er_base": views or None,
+                "earnings_usd": num(d.get("earnings_usd")),
+                "caption": (d.get("title") or "")[:100], "link": d.get("link") or "",
+            })
+    return out
+
+
 IG_API_FORMATS = {"CAROUSEL_ALBUM": "Carousel", "IMAGE": "Photo", "VIDEO": "Reel"}
 
 
@@ -262,11 +290,13 @@ def merge(exports, api):
 FOLLOWER_SOURCES = [("TikTok", "TikTok/tiktok_profile_history.csv"),
                     ("Instagram", "Instagram/API/instagram_profile_history.csv"),
                     ("Facebook", "Facebook/API/facebook_page_history.csv"),
-                    ("Threads", "Threads/threads_profile_history.csv")]
+                    ("Threads", "Threads/threads_profile_history.csv"),
+                    ("YouTube", "YouTube/youtube_channel_history.csv")]
 
 
 DAILY_FOLLOWER_SOURCES = [("Instagram", "Instagram/API/instagram_followers_daily.csv"),
-                          ("Facebook", "Facebook/API/facebook_followers_daily.csv")]
+                          ("Facebook", "Facebook/API/facebook_followers_daily.csv"),
+                          ("YouTube", "YouTube/youtube_followers_daily.csv")]
 
 
 def followers_history(base):
@@ -299,7 +329,7 @@ def main():
     base = stats_dir(settings)
     tz = ZoneInfo(settings.get("TIMEZONE") or "Europe/Amsterdam")
     exports = meta_rows(base)
-    rows = merge(exports, instagram_api_rows(base, tz) + facebook_api_rows(base, tz, exports)) + tiktok_rows(base) + threads_rows(base, tz)
+    rows = merge(exports, instagram_api_rows(base, tz) + facebook_api_rows(base, tz, exports)) + tiktok_rows(base) + threads_rows(base, tz) + youtube_rows(base, tz)
     rows.sort(key=lambda r: r["date"])
     write_csv(base / "dashboard_data.csv", [{k: clean(v) for k, v in r.items()} for r in rows], COLUMNS)
     fol = followers_history(base)

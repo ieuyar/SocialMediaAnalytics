@@ -10,6 +10,7 @@ Pulls statistics for Etem Visuals' social accounts into CSV files for the analyt
 | `meta/followers.py` | Daily follower history: Instagram's last ~30 days (rebuilt from daily gains), the Facebook Page up to 2 years back | Live |
 | `meta/facebook.py` | Facebook Page: followers, every post and reel with views, viewers, reactions, comments, shares, clicks, watch time, earnings | Live |
 | `threads/sync.py` | Threads: followers, every post with views, likes, replies, reposts, quotes, shares, and daily profile views (Threads API) | Live |
+| `youtube/sync.py` | YouTube: subscribers, every video and Short with views, likes, comments, shares, watch time, subscribers gained, earnings, and daily subscriber history since the channel began (YouTube Data and Analytics APIs) | Live |
 | `build_dashboard_data.py` | Merges all platforms into one `dashboard_data.csv` | Live |
 | `run_sync.sh` | Runs every sync, then the merge. Used by the daily schedule | Live |
 | `schedule.sh` | Installs the daily run on your Mac (launchd) | Live |
@@ -63,6 +64,17 @@ Threads has its own API with its own login, separate from the Meta app above.
 
 The token lasts 60 days and each daily run renews it, so it only needs logging in again if the Mac doesn't run the sync for two months.
 
+## Connecting YouTube once
+
+1. [Google Cloud Console](https://console.cloud.google.com/): create a project (e.g. "Etem Visuals Analytics").
+2. **APIs & Services**, **Library**: enable **YouTube Data API v3** and **YouTube Analytics API**.
+3. **APIs & Services**, **OAuth consent screen** (Google Auth Platform): app name, your email, audience **External**. Add yourself under test users if asked, then on **Audience** press **Publish app** so the status is **In production**. In Testing, Google ends the login every 7 days.
+4. **Credentials**, **Create credentials**, **OAuth client ID**, type **Desktop app**. Put its client ID and secret in `settings.env` as `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET`.
+5. Run `python3 youtube/sync.py login`. Pick the account (and channel) that owns Etem Visuals (@ieuyar). Google warns the app isn't verified: **Advanced**, **Go to ... (unsafe)**; it's your own app. Google then sends you straight back to Terminal.
+6. Run `python3 youtube/sync.py`.
+
+Shorts are told apart by length (3 minutes or less), since the API has no Shorts flag. YouTube Analytics lags 2 to 3 days, so the newest videos' watch time and the last days of subscriber history fill in later.
+
 ## Getting fresh numbers
 
 By hand:
@@ -72,6 +84,7 @@ python3 tiktok/sync.py            # or just TikTok
 python3 meta/instagram.py         # or just Instagram (add --full to refresh every post)
 python3 meta/facebook.py          # or just the Facebook Page (add --full to refresh every post)
 python3 threads/sync.py           # or just Threads (add --full to refresh every post)
+python3 youtube/sync.py           # or just YouTube
 python3 meta/followers.py         # follower history (Instagram ~30 days back, Facebook up to 2 years)
 python3 build_dashboard_data.py   # or just the merge
 ```
@@ -117,6 +130,10 @@ If the log shows "Operation not permitted" for the Google Drive folder, give Pyt
 | `Threads/threads_posts.csv` | Every Threads post with its latest insights |
 | `Threads/threads_profile_history.csv` | One row per sync: Threads followers |
 | `Threads/threads_views_daily.csv` | Profile views per day, last 2 years |
+| `YouTube/youtube_videos.csv` | Every video and Short with lifetime stats and analytics |
+| `YouTube/youtube_channel_history.csv` | One row per sync: subscribers, total views, video count |
+| `YouTube/youtube_followers_daily.csv` | Subscribers per day since the channel began |
+| `YouTube/youtube_earnings_daily.csv` | Estimated revenue per day, if monetized |
 | `followers_history.csv` | Followers per platform per day, for the dashboard |
 | `dashboard_data.csv` | All platforms combined, one row per post or story |
 
