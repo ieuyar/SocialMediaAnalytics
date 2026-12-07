@@ -157,8 +157,8 @@ def threads_rows(base, tz):
                 "id": "TH" + d["id"], "platform": "Threads", "content": "Post",
                 "format": THREADS_FORMATS.get(d.get("media_type"), "Other"),
                 "date": t.strftime("%Y-%m-%d"), "year": t.strftime("%Y"), "month": t.strftime("%m"),
-                "weekday": t.strftime("%a"), "hour": t.hour, "views": views, "likes": num(d.get("likes")),
-                "comments": num(d.get("replies")),
+                "weekday": t.strftime("%a"), "hour": t.hour, "views": views, "reach": views,  # no reach in the Threads API
+                "likes": num(d.get("likes")), "comments": num(d.get("replies")),
                 "shares": sum(v for v in shares if v is not None) if any(v is not None for v in shares) else None,
                 "er_base": views or None, "caption": (d.get("text") or "")[:100], "link": d.get("permalink") or "",
             })
@@ -184,8 +184,9 @@ def youtube_rows(base, tz):
                 "id": "YT" + d["video_id"], "platform": "YouTube", "content": "Post",
                 "format": "Reel" if d.get("kind") == "short" else "Video",
                 "date": t.strftime("%Y-%m-%d"), "year": t.strftime("%Y"), "month": t.strftime("%m"),
-                "weekday": t.strftime("%a"), "hour": t.hour, "views": views, "likes": num(d.get("likes")),
-                "comments": num(d.get("comments")), "shares": num(d.get("shares")), "follows": num(d.get("subs_gained")),
+                "weekday": t.strftime("%a"), "hour": t.hour, "views": views, "reach": views,  # no reach in YouTube's APIs
+                "likes": num(d.get("likes")), "comments": num(d.get("comments")), "shares": num(d.get("shares")),
+                "follows": num(d.get("subs_gained")),
                 "watch_hours": round(minutes / 60, 2) if minutes is not None else None,
                 "duration_sec": num(d.get("duration_sec")), "er_base": views or None,
                 "earnings_usd": num(d.get("earnings_usd")),
