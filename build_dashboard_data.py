@@ -165,7 +165,7 @@ def threads_rows(base, tz):
 
 
 def youtube_rows(base, tz):
-    """YouTube videos and Shorts. Shorts count as Reel (short vertical video, as on the other platforms),
+    """Public YouTube videos and Shorts. Shorts count as Reel (short vertical video, as on the other platforms),
     longer uploads as Video. Engagement rate uses views as its base. Follows are subscribers gained from the video."""
     f = base / "YouTube" / "youtube_videos.csv"
     if not f.exists():
@@ -174,6 +174,8 @@ def youtube_rows(base, tz):
     with open(f, encoding="utf-8", newline="") as fh:
         for d in csv.DictReader(fh):
             if not d.get("video_id") or not d.get("published_at"):
+                continue
+            if d.get("privacy") and d["privacy"] != "public":  # private and unlisted uploads stay out
                 continue
             t = dt.datetime.strptime(d["published_at"][:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.timezone.utc).astimezone(tz)
             views, minutes = num(d.get("views")), num(d.get("watch_minutes"))

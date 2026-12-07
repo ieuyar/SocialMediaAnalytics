@@ -73,7 +73,7 @@ The token lasts 60 days and each daily run renews it, so it only needs logging i
 5. Run `python3 youtube/sync.py login`. Pick the account (and channel) that owns Etem Visuals (@ieuyar). Google warns the app isn't verified: **Advanced**, **Go to ... (unsafe)**; it's your own app. Google then sends you straight back to Terminal.
 6. Run `python3 youtube/sync.py`.
 
-Shorts are told apart by length (3 minutes or less), since the API has no Shorts flag. YouTube Analytics lags 2 to 3 days, so the newest videos' watch time and the last days of subscriber history fill in later.
+Shorts are told apart by date and length (since September 2020; up to 60 seconds, or 3 minutes from 15 October 2024), since the API has no Shorts flag. Private and unlisted uploads are kept in the CSV but left out of the dashboard. YouTube Analytics lags 2 to 3 days, so the newest videos' watch time and the last days of subscriber history fill in later.
 
 ## Getting fresh numbers
 

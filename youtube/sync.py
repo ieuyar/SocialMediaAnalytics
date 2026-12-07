@@ -46,7 +46,15 @@ SCOPES = ["https://www.googleapis.com/auth/youtube.readonly",
           "https://www.googleapis.com/auth/yt-analytics-monetary.readonly"]
 SHORT_MAX_SEC = 180  # YouTube Shorts can be up to 3 minutes; the API has no Shorts flag
 
-VIDEO_COLUMNS = ["video_id", "published_at", "kind", "duration_sec", "views", "likes", "comments", "shares",
+
+def is_short(published, dur):
+    """Shorts exist since September 2020; up to 60 s until 15 Oct 2024, up to 3 minutes since."""
+    day = published[:10]
+    if day < "2020-09-01" or dur <= 0:
+        return False
+    return dur <= (SHORT_MAX_SEC if day >= "2024-10-15" else 60)
+
+VIDEO_COLUMNS = ["video_id", "published_at", "privacy", "kind", "duration_sec", "views", "likes", "comments", "shares",
                  "watch_minutes", "avg_view_sec", "subs_gained", "subs_lost", "earnings_usd", "title", "link",
                  "fetched_at"]
 CHANNEL_COLUMNS = ["fetched_at", "channel", "handle", "followers", "total_views", "video_count"]
@@ -287,22 +295,26 @@ def main():
         a, m, vs = stats.get(vid, {}), money.get(vid, {}), v.get("statistics", {})
         num = lambda x: None if x in (None, "") else float(x)
         views = max([x for x in (num(vs.get("viewCount")), num(a.get("views"))) if x is not None], default=None)
+        short = is_short(v["snippet"]["publishedAt"], dur)
         rows.append({
             "video_id": vid, "published_at": v["snippet"]["publishedAt"],
-            "kind": "short" if 0 < dur <= SHORT_MAX_SEC else "video", "duration_sec": dur,
+            "privacy": (v.get("status") or {}).get("privacyStatus"),
+            "kind": "short" if short else "video", "duration_sec": dur,
             "views": views, "likes": max([x for x in (num(vs.get("likeCount")), num(a.get("likes"))) if x is not None], default=None),
             "comments": max([x for x in (num(vs.get("commentCount")), num(a.get("comments"))) if x is not None], default=None),
             "shares": num(a.get("shares")), "watch_minutes": num(a.get("estimatedMinutesWatched")),
             "avg_view_sec": num(a.get("averageViewDuration")), "subs_gained": num(a.get("subscribersGained")),
             "subs_lost": num(a.get("subscribersLost")), "earnings_usd": num(m.get("estimatedRevenue")),
             "title": " ".join((v["snippet"].get("title") or "").split()),
-            "link": ("https://www.youtube.com/shorts/%s" if 0 < dur <= SHORT_MAX_SEC else "https://www.youtube.com/watch?v=%s") % vid,
+            "link": ("https://www.youtube.com/shorts/%s" if short else "https://www.youtube.com/watch?v=%s") % vid,
             "fetched_at": stamp,
         })
     write_csv(out / "youtube_videos.csv", rows, VIDEO_COLUMNS)
-    shorts = sum(1 for r in rows if r["kind"] == "short")
-    print("Videos: %d (%d Shorts, %d long), %s lifetime views." % (len(rows), shorts, len(rows) - shorts,
-                                                                    format(int(sum(r["views"] or 0 for r in rows)), ",")))
+    public = [r for r in rows if r["privacy"] == "public"]
+    shorts = sum(1 for r in public if r["kind"] == "short")
+    print("Videos: %d public (%d Shorts, %d long), %s lifetime views; %d private or unlisted kept in the file only."
+          % (len(public), shorts, len(public) - shorts, format(int(sum(r["views"] or 0 for r in public)), ","),
+             len(rows) - len(public)))
 
     # Subscribers per day since the channel started: running total of daily gains minus losses.
     try:
