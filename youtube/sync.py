@@ -110,10 +110,10 @@ def login(s):
     state = secrets.token_urlsafe(16)
     url = AUTH_URL + "?" + urllib.parse.urlencode({
         "client_id": s["YOUTUBE_CLIENT_ID"], "redirect_uri": redirect, "response_type": "code",
-        "scope": " ".join(SCOPES), "access_type": "offline", "prompt": "consent", "state": state,
+        "scope": " ".join(SCOPES), "access_type": "offline", "prompt": "select_account consent", "state": state,
         "code_challenge": challenge, "code_challenge_method": "S256", "include_granted_scopes": "true"})
-    print("\nYour browser will open Google. Pick the account that owns the Etem Visuals channel")
-    print("(choose the channel itself if Google asks), and allow access.")
+    print("\nYour browser will open Google. Pick the Google account that owns the channel you want. If that")
+    print("account has more than one channel, Google then asks which one: pick it there (e.g. Etem Visuals, @ieuyar).")
     print("Google may warn that the app isn't verified: click Advanced, then Go to ... (unsafe). It's your own app.\n")
     print("If the browser doesn't open, visit:\n%s\n" % url)
     threading.Thread(target=server.handle_request, daemon=True).start()
@@ -249,7 +249,13 @@ def main():
     st = ch.get("statistics", {})
     title, handle = ch["snippet"]["title"], ch["snippet"].get("customUrl", "")
     started = ch["snippet"]["publishedAt"][:10]
-    append_csv(out / "youtube_channel_history.csv", {
+    hist = out / "youtube_channel_history.csv"
+    if hist.exists():  # after switching channels, keep only this channel's snapshots
+        import csv
+        with open(hist, encoding="utf-8", newline="") as fh:
+            kept = [r for r in csv.DictReader(fh) if r.get("handle") == handle]
+        write_csv(hist, kept, CHANNEL_COLUMNS)
+    append_csv(hist, {
         "fetched_at": stamp, "channel": title, "handle": handle, "followers": st.get("subscriberCount"),
         "total_views": st.get("viewCount"), "video_count": st.get("videoCount")}, CHANNEL_COLUMNS)
     print("YouTube %s (%s): %s subscribers, %s videos." % (title, handle, format(int(st.get("subscriberCount", 0)), ","),
