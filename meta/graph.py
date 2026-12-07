@@ -113,6 +113,16 @@ class Graph:
             params["access_token"] = self.token
             url = self.base + path.lstrip("/") + "?" + urllib.parse.urlencode(params)
         time.sleep(self.pause)
+        for attempt in range(4):  # network hiccups (connection reset, timeout): wait and try again
+            try:
+                return self._fetch(url)
+            except (ConnectionError, TimeoutError, urllib.error.URLError) as e:
+                if isinstance(e, urllib.error.HTTPError) or attempt == 3 or isinstance(
+                        getattr(e, "reason", None), ssl.SSLCertVerificationError):
+                    return self._fetch(url, final=True)
+                time.sleep(5 * (attempt + 1))
+
+    def _fetch(self, url, final=False):
         self.calls += 1
         req = urllib.request.Request(url, method="GET")
         try:
@@ -129,10 +139,13 @@ class Graph:
             if err.get("code") in (4, 17, 32, 613, 80001, 80002):
                 raise RateLimited("Meta says the rate limit is reached (code %s). Try again later." % err.get("code"))
             raise GraphError(err)
-        except urllib.error.URLError as e:
-            if isinstance(getattr(e, "reason", None), ssl.SSLCertVerificationError):
-                sys.exit("Couldn't verify Meta's certificate (%s). See Troubleshooting in the README (CA_BUNDLE)." % e.reason)
-            sys.exit("Couldn't reach Meta: %s" % e.reason)
+        except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
+            reason = getattr(e, "reason", e)
+            if isinstance(reason, ssl.SSLCertVerificationError):
+                sys.exit("Couldn't verify Meta's certificate (%s). See Troubleshooting in the README (CA_BUNDLE)." % reason)
+            if not final:
+                raise
+            sys.exit("Couldn't reach Meta after 4 tries: %s" % reason)
 
     def paged(self, path, max_pages=200, **params):
         resp = self.get(path, **params)
