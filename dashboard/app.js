@@ -3,6 +3,7 @@ window.SV = {
   // Each platform in its own brand color. Threads is black in its brand, so it uses the text color.
   BRAND: { Instagram: '#C13584', Facebook: '#1877F2', TikTok: '#1FB8B8', Threads: 'var(--color-fg)', YouTube: '#FF0000' },
   ORDER: ['Instagram', 'Facebook', 'TikTok', 'Threads', 'YouTube'],
+  MONTHS_LONG: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   MONTHS: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   DAYS: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
   METRIC_NAMES: { views: 'Views', reach: 'Accounts reached', engagements: 'Engagements', likes: 'Likes & reactions', comments: 'Comments', shares: 'Shares', saves: 'Saves', follows: 'Follows', posts: 'Posts' },
@@ -10,9 +11,12 @@ window.SV = {
   has: (v) => v !== null && v !== '' && v !== undefined,
   short: (n) => Math.abs(n) >= 1000 ? d3.format('.3~s')(n).replace('G', 'B') : d3.format(',')(Math.round(n)),
   pct: (n) => d3.format('.2%')(n),
+  NONE: 'Not tagged',
+  countryName: (c) => c || SV.NONE,
   eng: (r) => SV.num(r.likes) + SV.num(r.comments) + SV.num(r.shares) + SV.num(r.saves),
   match: (r, p) => (!p.platform || r.platform === p.platform) && (!p.content || r.content === p.content) &&
     (!p.format || r.format === p.format) && (!p.year || r.year === String(p.year)) && (!p.month || r.month === p.month) &&
+    (!p.country || (p.country === '_none' ? !r.country : r.country === p.country)) &&
     (!p.q || String(r.caption || '').toLowerCase().includes(String(p.q).toLowerCase())),
   totals: (rows) => {
     // Engagement-rate base per row is the er_base column (see the notes at the bottom of the page).
@@ -32,6 +36,16 @@ window.SV = {
     };
   }
 };
+
+// Account name and handle for the title, from settings.env (DASHBOARD_NAME, DASHBOARD_HANDLE).
+SV.info = {};
+fetch('data/info.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : {}).catch(() => ({})).then((info) => {
+  SV.info = info || {};
+  const who = [SV.info.name, SV.info.handle ? '@' + SV.info.handle : ''].filter(Boolean).join(' - ');
+  const title = (who ? who + ' ' : '') + 'Social Media Analytics';
+  document.getElementById('title').textContent = title;
+  document.title = title;
+});
 
 // ---------- Calculations ----------
 
@@ -150,17 +164,40 @@ dash.calc('by_hour', {
   }
 });
 
+dash.calc('by_country', {
+  inputs: ['posts'],
+  fn: (posts) => {
+    const p = dash.params();
+    return d3.rollups(posts.filter((r) => SV.match(r, p)), (rs) => ({ posts: rs.length, views: d3.sum(rs, (r) => SV.num(r.views)) }), (r) => r.country || '')
+      .map(([country, o]) => ({ country: SV.countryName(country), ...o }))
+      .sort((a, b) => (a.country === SV.NONE) - (b.country === SV.NONE) || b.views - a.views);
+  }
+});
+
+SV.postRow = (r) => {
+  const base = SV.num(r.er_base);
+  return { id: r.id, date: r.date, platform: r.platform, format: r.format, country: r.country || '', caption: r.caption, link: r.link,
+    views: SV.num(r.views), reach: SV.num(r.reach), likes: SV.num(r.likes), comments: SV.num(r.comments), shares: SV.num(r.shares),
+    saves: SV.num(r.saves), follows: SV.num(r.follows), eng_rate: base > 0 ? SV.eng(r) / base : 0 };
+};
+
+dash.calc('all_posts', {
+  inputs: ['posts'],
+  fn: (posts) => {
+    const p = dash.params();
+    const sort = p.asort || 'date';
+    const text = ['date', 'platform', 'format', 'country'].includes(sort);
+    return posts.filter((r) => SV.match(r, p)).map(SV.postRow)
+      .sort((a, b) => text ? (sort === 'date' ? String(b[sort]).localeCompare(String(a[sort])) : String(a[sort] || '~').localeCompare(String(b[sort] || '~')) || String(b.date).localeCompare(String(a.date))) : b[sort] - a[sort]);
+  }
+});
+
 dash.calc('top_posts', {
   inputs: ['posts'],
   fn: (posts) => {
     const p = dash.params();
     const sort = p.sort || 'views';
-    return posts.filter((r) => SV.match(r, p)).map((r) => {
-      const base = SV.num(r.er_base);
-      return { id: r.id, date: r.date, platform: r.platform, format: r.format, caption: r.caption, link: r.link,
-        views: SV.num(r.views), reach: SV.num(r.reach), likes: SV.num(r.likes), comments: SV.num(r.comments), shares: SV.num(r.shares),
-        saves: SV.num(r.saves), follows: SV.num(r.follows), eng_rate: base > 0 ? SV.eng(r) / base : 0 };
-    }).sort((a, b) => sort === 'date' ? String(b.date).localeCompare(String(a.date)) : b[sort] - a[sort]).slice(0, 50);
+    return posts.filter((r) => SV.match(r, p)).map(SV.postRow).sort((a, b) => sort === 'date' ? String(b.date).localeCompare(String(a.date)) : b[sort] - a[sort]).slice(0, 50);
   }
 });
 
@@ -283,12 +320,6 @@ dash.onData(() => {
     const k = dash.data('kpi');
     document.getElementById('kpi-saves').hidden = !(k.status === 'ok' && k.data[0].saves > 0);
   }
-  if (pl.status === 'ok' && pl.data.length) {
-    const names = pl.data.length > 1 ? pl.data.slice(0, -1).join(', ') + ' & ' + pl.data[pl.data.length - 1] : pl.data[0];
-    const title = (tab || names) + ' performance';
-    document.getElementById('title').textContent = title;
-    document.title = title;
-  }
 });
 
 dash.draw('status', (el) => {
@@ -315,7 +346,7 @@ dash.draw('f-year', (sel) => {
 
 [['k-views', 'views'], ['k-reach', 'reach'], ['k-eng', 'engagements'], ['k-er', 'eng_rate'], ['k-likes', 'likes'], ['k-comments', 'comments'],
  ['k-shares', 'shares'], ['k-saves', 'saves'], ['k-follows', 'follows'], ['k-posts', 'posts'],
- ['lede-views', 'views'], ['lede-eng', 'engagements'], ['lede-posts', 'posts']].forEach(([name, f]) => {
+ ].forEach(([name, f]) => {
   dash.draw(name, (el) => {
     const d = dash.data('kpi');
     if (d.status === 'loading') { el.textContent = '—'; return; }
@@ -324,6 +355,38 @@ dash.draw('f-year', (sel) => {
     const v = d.data[0][f];
     el.textContent = f === 'eng_rate' ? SV.pct(v) : f === 'posts' ? d3.format(',')(v) : SV.short(v);
   });
+});
+
+// "390M views and 29.2M engagements across 3,672 posts in 2025, Reel, Netherlands"
+dash.draw('lede', (el) => {
+  const d = dash.data('kpi');
+  if (d.status !== 'ok') { el.textContent = d.status === 'error' ? 'Couldn’t load the data.' : 'Loading…'; return; }
+  const k = d.data[0], p = dash.params();
+  const what = p.content === 'Post' ? 'posts' : p.content === 'Story' ? 'stories' : 'posts and stories';
+  const month = p.month ? SV.MONTHS_LONG[+p.month - 1] : '';
+  const when = p.year ? (month ? month + ' ' + p.year : p.year) : (month ? month + ' of every year' : '');
+  const parts = [];
+  if (when) parts.push(when);
+  if (p.format) parts.push(p.format);
+  if (p.country) parts.push(p.country === '_none' ? 'no country tagged' : p.country);
+  if (p.platform) parts.push(p.platform);
+  if (p.q) parts.push(`“${p.q}” in the caption`);
+  if (parts.length && !when) parts.unshift('all years');
+  const b = (s) => { const e = document.createElement('b'); e.textContent = s; return e; };
+  el.replaceChildren(b(SV.short(k.views)), ' views and ', b(SV.short(k.engagements)), ' engagements across ',
+    b(d3.format(',')(k.posts)), ` ${what}`, ...(parts.length ? [' in ', b(parts.join(', ')), '.'] : [', all time.']));
+});
+
+dash.draw('f-country', (sel) => {
+  const d = dash.data('posts');
+  const p = dash.params();
+  const rows = d.status === 'ok' ? d.data.filter((r) => !p.platform || r.platform === p.platform) : [];
+  const counts = d3.rollups(rows.filter((r) => r.country), (rs) => rs.length, (r) => r.country).sort((a, b) => b[1] - a[1]);
+  const opts = [new Option('All countries', ''), ...counts.map(([c, n]) => new Option(`${c} (${n})`, c))];
+  if (rows.some((r) => !r.country)) opts.push(new Option(SV.NONE, '_none'));
+  sel.replaceChildren(...opts);
+  sel.value = p.country || '';
+  sel.onchange = () => dash.setParams({ country: sel.value });
 });
 
 dash.draw('k-followers', (el) => {
@@ -481,6 +544,19 @@ dash.draw('format-chart', (el) => {
   svHBars(el, d.data, 'format', 'views', (r) => `${SV.short(r.views)} · avg ${SV.short(r.avg_views)} · ${d3.format(',')(r.posts)} posts`, dash.colors[0], 'Total views by format');
 });
 
+dash.draw('country-chart', (el) => {
+  const d = dash.data('by_country');
+  if (!svReady(el, d)) return;
+  if (!d.data.length) { svMsg(el, 'No posts match these filters.'); return; }
+  const shown = d.data.slice(0, 12);
+  svHBars(el, shown, 'country', 'views', (r) => `${SV.short(r.views)} · ${d3.format(',')(r.posts)} posts`, dash.colors[0], 'Views by country');
+  if (d.data.length > shown.length) {
+    const more = document.createElement('div'); more.className = 'sv-sub';
+    more.textContent = `${d.data.length - shown.length} more countries: pick one in the Country filter.`;
+    el.appendChild(more);
+  }
+});
+
 dash.draw('eng-chart', (el) => {
   const d = dash.data('kpi');
   if (!svReady(el, d)) return;
@@ -534,16 +610,61 @@ dash.draw('money-rows', (tb) => {
 dash.draw('top-rows', (tb) => {
   const d = dash.data('top_posts');
   tb.replaceChildren();
-  if (d.status !== 'ok') { svTableMsg(tb, 12, d.status === 'error' ? 'This table couldn’t load.' : 'Loading…'); return; }
-  if (!d.data.length) { svTableMsg(tb, 12, 'No posts match these filters.'); return; }
+  if (d.status !== 'ok') { svTableMsg(tb, 13, d.status === 'error' ? 'This table couldn’t load.' : 'Loading…'); return; }
+  if (!d.data.length) { svTableMsg(tb, 13, 'No posts match these filters.'); return; }
+  d.data.forEach((r) => svPostRow(tb, r));
+});
+
+const svPostRow = (tb, r) => {
   const n = (v) => d3.format(',')(Math.round(v));
-  for (const r of d.data) {
-    const tr = tb.insertRow();
-    const c1 = tr.insertCell(); c1.className = 'nowrap'; c1.textContent = svDate(r.date);
-    tr.insertCell().textContent = r.platform;
-    tr.insertCell().textContent = r.format;
-    const cap = tr.insertCell(); cap.className = 'cap'; svCaption(cap, r);
-    [n(r.views), n(r.reach), n(r.likes), n(r.comments), n(r.shares), n(r.saves), n(r.follows), SV.pct(r.eng_rate)]
-      .forEach((v) => { const td = tr.insertCell(); td.className = 'num'; td.textContent = v; });
-  }
+  const tr = tb.insertRow();
+  const c1 = tr.insertCell(); c1.className = 'nowrap'; c1.textContent = svDate(r.date);
+  tr.insertCell().textContent = r.platform;
+  tr.insertCell().textContent = r.format;
+  const ct = tr.insertCell(); ct.className = 'nowrap'; ct.textContent = r.country || '—';
+  const cap = tr.insertCell(); cap.className = 'cap'; svCaption(cap, r);
+  [n(r.views), n(r.reach), n(r.likes), n(r.comments), n(r.shares), n(r.saves), n(r.follows), SV.pct(r.eng_rate)]
+    .forEach((v) => { const td = tr.insertCell(); td.className = 'num'; td.textContent = v; });
+};
+
+// ---------- All posts: every post for the current filters, 100 at a time ----------
+
+let svAllLimit = 100, svAllKey = '';
+dash.draw('all-count', (el) => {
+  const d = dash.data('all_posts');
+  el.textContent = d.status === 'ok' ? d3.format(',')(d.data.length) + ' posts' : '';
+});
+dash.draw('all-status', (el) => {
+  const d = dash.data('all_posts');
+  if (d.status !== 'ok') { el.textContent = ''; return; }
+  el.textContent = `Showing ${d3.format(',')(Math.min(svAllLimit, d.data.length))} of ${d3.format(',')(d.data.length)}, matching the filters above. Click a heading to sort.`;
+});
+dash.draw('all-rows', (tb) => {
+  const d = dash.data('all_posts');
+  const p = dash.params();
+  const key = JSON.stringify({ ...p, sort: undefined, metric: undefined });
+  if (key !== svAllKey) { svAllKey = key; svAllLimit = 100; }  // new filters or sort: back to the first 100
+  tb.replaceChildren();
+  const more = document.getElementById('all-more');
+  if (d.status !== 'ok') { svTableMsg(tb, 13, d.status === 'error' ? 'This table couldn’t load.' : 'Loading…'); more.hidden = true; return; }
+  if (!d.data.length) { svTableMsg(tb, 13, 'No posts match these filters.'); more.hidden = true; return; }
+  d.data.slice(0, svAllLimit).forEach((r) => svPostRow(tb, r));
+  more.hidden = d.data.length <= svAllLimit;
+  more.textContent = `Show ${Math.min(100, d.data.length - svAllLimit)} more`;
+  const asort = p.asort || 'date';
+  document.querySelectorAll('#all th[data-asort]').forEach((th) => th.classList.toggle('sorted', th.dataset.asort === asort));
+});
+document.getElementById('all-more').addEventListener('click', () => { svAllLimit += 100; dash.render(); });
+document.querySelectorAll('#all th[data-asort]').forEach((th) => th.addEventListener('click', () => dash.setParams({ asort: th.dataset.asort })));
+document.getElementById('all-csv').addEventListener('click', () => {
+  const d = dash.data('all_posts');
+  if (d.status !== 'ok') return;
+  const cols = ['date', 'platform', 'format', 'country', 'caption', 'views', 'reach', 'likes', 'comments', 'shares', 'saves', 'follows', 'eng_rate', 'link'];
+  const esc = (v) => { const s = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const text = [cols.join(',')].concat(d.data.map((r) => cols.map((c) => esc(c === 'eng_rate' ? Math.round(r[c] * 10000) / 10000 : r[c])).join(','))).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF' + text], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'posts.csv';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });

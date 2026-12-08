@@ -70,7 +70,8 @@
       dataCbs.forEach((cb) => { try { cb(); } catch (e) { console.error(e); } });
       document.querySelectorAll('[data-draw]').forEach((el) => {
         const fn = draws[el.dataset.draw];
-        if (!fn || el.closest('[hidden]')) return;
+        // Skip hidden parts and collapsed sections (their summary line still draws).
+        if (!fn || el.closest('[hidden]') || (el.closest('details:not([open])') && !el.closest('summary'))) return;
         try { fn(el); } catch (e) { console.error(el.dataset.draw, e); }
       });
     });
@@ -115,4 +116,6 @@
       .finally(render);
   }
   document.addEventListener('DOMContentLoaded', render);
+  // Opening a collapsed section draws what's inside it.
+  document.addEventListener('toggle', (e) => { if (e.target.open) render(); }, true);
 })();

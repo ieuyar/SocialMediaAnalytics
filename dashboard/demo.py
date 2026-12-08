@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta
 
 COLUMNS = ["id", "platform", "content", "format", "date", "year", "month", "weekday", "hour",
            "views", "reach", "likes", "comments", "shares", "saves", "follows", "profile_visits",
-           "replies", "link_clicks", "watch_hours", "duration_sec", "er_base", "earnings_usd", "caption", "link"]
+           "replies", "link_clicks", "watch_hours", "duration_sec", "er_base", "earnings_usd", "country", "caption", "link"]
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 SUBJECTS = ["Sunrise over the old harbor", "Fog rolling through the pine forest", "City lights from the rooftop",
@@ -23,6 +23,11 @@ SUBJECTS = ["Sunrise over the old harbor", "Fog rolling through the pine forest"
 HOOKS = ["Save this spot for your next trip", "Would you visit?", "Which one is your favorite?",
          "Behind the shot: settings in the comments", "One morning, three locations", "Wait for the end",
          "Before and after the edit", "Tag someone you'd bring here"]
+
+# Where the fictional posts were taken: (place, country, weight). Some captions name no place.
+PLACES = [("Lisbon", "Portugal", 6), ("Porto", "Portugal", 3), ("Sintra", "Portugal", 2), ("Seville", "Spain", 3),
+          ("Barcelona", "Spain", 2), ("Paris", "France", 2), ("Provence", "France", 1), ("Lake Como", "Italy", 2),
+          ("Hallstatt", "Austria", 1), ("Iceland", "Iceland", 1), ("", "", 4)]
 
 # platform: (followers now, followers 3 years ago, posts per year, median views, formats with weights)
 PLATFORMS = {
@@ -68,14 +73,15 @@ def generate(seed=7, today=None):
             dur = rng.randint(7, 55) if fmt == "Reel" else rng.randint(240, 900) if fmt == "Video" else None
             earnings = round(views / 1000 * rng.uniform(0.01, 0.05), 2) if platform == "Facebook" and fmt == "Reel" and views > 3000 else None
             er_base = max(reach, views) if platform in ("Instagram", "Facebook") else views
-            caption = "%s. %s" % (rng.choice(SUBJECTS), rng.choice(HOOKS))
+            place, country = rng.choices(PLACES, [p[2] for p in PLACES])[0][:2]
+            caption = "%s in %s. %s" % (rng.choice(SUBJECTS), place, rng.choice(HOOKS)) if place else "%s. %s" % (rng.choice(SUBJECTS), rng.choice(HOOKS))
             posts.append({
                 "id": "DEMO-%s-%d" % (platform[:2].upper(), i), "platform": platform, "content": "Post", "format": fmt,
                 "date": d.isoformat(), "year": str(d.year), "month": "%02d" % d.month, "weekday": DAYS[d.weekday()],
                 "hour": str(hour), "views": views, "reach": reach, "likes": likes, "comments": comments, "shares": shares,
                 "saves": saves, "follows": follows, "profile_visits": None, "replies": None, "link_clicks": None,
                 "watch_hours": round(views * (dur or 20) * 0.4 / 3600, 1) if dur else None, "duration_sec": dur,
-                "er_base": er_base, "earnings_usd": earnings, "caption": caption[:100], "link": "",
+                "er_base": er_base, "earnings_usd": earnings, "country": country, "caption": caption[:100], "link": "",
             })
     # Instagram stories: daily-ish, small, short-lived.
     for i in range(int((today - start).days * 0.6)):

@@ -42,6 +42,7 @@ flowchart LR
 | `build_dashboard_data.py` | Merges all platforms into `dashboard_data.csv` and `followers_history.csv` |
 | `run_sync.sh` / `schedule.sh` | Run everything / install the daily run (macOS `launchd`) |
 | `dashboard/serve.py` | Serves the dashboard on `localhost` (page in `dashboard/`) |
+| `countries.py` | Guesses each post's country from its caption |
 | `common.py` | Shared settings, HTTP and CSV helpers |
 
 ## Try it in 10 seconds
@@ -188,7 +189,7 @@ python3 dashboard/serve.py --lan    # also open it on your phone, on the same Wi
 python3 dashboard/serve.py --demo   # made-up sample data: try it before connecting anything
 ```
 
-A local page that reads `dashboard_data.csv` and `followers_history.csv` straight from your `STATS_DIR`: an Overview and a tab per platform, filters by format, year, month and caption, headline numbers, follower history per platform, views and engagement over time, best day and hour to post, Facebook monetization, and a sortable Top 50. Reload it after a sync to see the new numbers. Filters are kept in the address bar, so a view can be bookmarked.
+A local page that reads `dashboard_data.csv` and `followers_history.csv` straight from your `STATS_DIR`: an Overview and a tab per platform, filters by format, year, month, country and caption, headline numbers with a summary of the current selection, follower history per platform, views and engagement over time, views by country, best day and hour to post, Facebook monetization, a sortable Top 50, and every post in a sortable table you can download as CSV. Long sections fold away. Reload it after a sync to see the new numbers. Filters are kept in the address bar, so a view can be bookmarked. The title comes from `DASHBOARD_NAME` and `DASHBOARD_HANDLE` in `settings.env`: "Your Name - @handle Social Media Analytics".
 
 Nothing to install and nothing leaves your computer: the server is the Python standard library, [d3](https://d3js.org) is bundled in `dashboard/vendor/`, and only the dashboard's own files and those two CSVs are served. With `--lan`, anyone on your network can open it while it runs.
 
@@ -206,6 +207,7 @@ Nothing to install and nothing leaves your computer: the server is the Python st
 | `watch_hours`, `duration_sec` | Watch time and video length |
 | `er_base` | The denominator for engagement rate on this row |
 | `earnings_usd` | Monetization earnings, where the platform reports them |
+| `country` | The country the post is about, guessed from its caption (empty when it names no place) |
 | `caption`, `link` | First 100 characters of the caption, and the post's link |
 
 `followers_history.csv` has followers per platform per day. Point Power BI, Looker Studio, Qlik or Excel at these two files; with `STATS_DIR` in a synced folder the dashboard updates itself after each morning run.
@@ -250,6 +252,7 @@ Nothing to install and nothing leaves your computer: the server is the Python st
 
 - Reels and videos are one format, `Reel`, on every platform except long YouTube videos (`Video`). YouTube Shorts are told apart by date and length, since the API has no Shorts flag.
 - Engagement-rate base (`er_base`): the larger of reach and views for Instagram and Facebook; views for TikTok, Threads and YouTube.
+- Country comes from the caption: country names, flag emojis, and well-known cities, regions and landmarks, also inside run-together hashtags (#amsterdamcity). The country mentioned most wins. Add places it doesn't know with `COUNTRY_KEYWORDS` in `settings.env` (e.g. `COUNTRY_KEYWORDS=my village:Germany`) or extend `PLACES` in `countries.py`.
 - Facebook Reel views include replays (`fb_reels_total_plays`), matching what Meta shows in the app.
 - TikTok's personal API has no reach or saves; with the business API both are real. Neither has follows per video. YouTube and Threads have no reach either. Where reach is missing it's set to views, so totals aren't misleadingly low.
 - Some platforms don't offer affordable API access at all (X charges per call; Reddit closed new API access in 2026), so they aren't included.

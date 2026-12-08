@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Social media performance</title>
+<title>Social Media Analytics</title>
 <style>
 :root {
   --font-anthropic-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -91,6 +91,15 @@ body { margin: 0; background: var(--color-bg); }
 .sv-fname { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
 .sv-fnow { font-weight: var(--cds-font-weight-medium); font-size: var(--cds-font-size-heading); font-variant-numeric: tabular-nums; }
 .sv-fdelta { font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+details.sv-card > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: var(--cds-gap-sm); }
+details.sv-card > summary::-webkit-details-marker { display: none; }
+details.sv-card > summary::before { content: "▸"; color: var(--color-fg-muted); font-size: 13px; transition: transform .15s; display: inline-block; width: 12px; }
+details.sv-card[open] > summary::before { transform: rotate(90deg); }
+details.sv-card > summary .sv-h { margin: 0; }
+details.sv-card > summary .sv-count { margin-left: auto; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-weight: 400; }
+details.sv-card[open] > summary { margin-bottom: var(--cds-gap-xs); }
+.sv-tablebar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--cds-gap-sm); margin-bottom: var(--cds-gap-sm); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.sv-more { display: flex; justify-content: center; margin-top: var(--cds-gap-md); }
 .sv-notes { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
 .sv-notes summary { cursor: pointer; }
 .sv-notes ul { margin: var(--cds-gap-sm) 0 0; padding-left: 1.2em; }
@@ -102,8 +111,8 @@ body { margin: 0; background: var(--color-bg); }
 <div class="sv">
   <div class="sv-headrow">
     <div>
-      <h1 class="sv-title" id="title">Social media performance</h1>
-      <p class="sv-lede" id="lede"><b data-draw="lede-views" class="dash-skeleton">—</b> views and <b data-draw="lede-eng" class="dash-skeleton">—</b> engagements across <b data-draw="lede-posts" class="dash-skeleton">—</b> posts and stories in this selection.</p>
+      <h1 class="sv-title" id="title">Social Media Analytics</h1>
+      <p class="sv-lede" data-draw="lede">Loading…</p>
     </div>
     <div class="sv-status" data-draw="status"></div>
   </div>
@@ -142,6 +151,9 @@ body { margin: 0; background: var(--color-bg); }
         <option value="10">October</option><option value="11">November</option><option value="12">December</option>
       </select>
     </label>
+    <label>Country
+      <select class="dash-select" data-draw="f-country" aria-label="Country"></select>
+    </label>
     <label>Caption contains
       <input class="sv-search" id="f-q" type="search" placeholder="e.g. sunset" aria-label="Caption contains">
     </label>
@@ -163,11 +175,11 @@ body { margin: 0; background: var(--color-bg); }
     <div class="sv-card sv-kpi" id="kpi-posts"><div class="sv-k">Posts &amp; stories</div><div class="sv-v dash-skeleton" data-draw="k-posts">—</div></div>
   </div>
 
-  <section class="sv-card" id="followers">
-    <h2 class="sv-h">Followers over time</h2>
+  <details class="sv-card" id="followers" open>
+    <summary><h2 class="sv-h">Followers over time</h2></summary>
     <p class="sv-sub">One chart per platform, each on its own scale, from the counts saved by the daily sync.</p>
     <div class="sv-fgrid" data-draw="followers-chart"></div>
-  </section>
+  </details>
 
   <section class="sv-card" id="monetization" data-only="Facebook">
     <h2 class="sv-h">Monetization</h2>
@@ -228,6 +240,12 @@ body { margin: 0; background: var(--color-bg); }
     </section>
   </div>
 
+  <section class="sv-card" id="country">
+    <h2 class="sv-h">By country</h2>
+    <p class="sv-sub">Views by the country a post is about, read from its caption, hashtags and flag emojis.</p>
+    <div class="sv-chart" data-draw="country-chart"></div>
+  </section>
+
   <div class="sv-grid2">
     <section class="sv-card" id="weekday">
       <h2 class="sv-h">Best day to post</h2>
@@ -255,8 +273,8 @@ body { margin: 0; background: var(--color-bg); }
     </div>
   </section>
 
-  <section class="sv-card" id="top">
-    <h2 class="sv-h">Top 50 posts</h2>
+  <details class="sv-card" id="top" open>
+    <summary><h2 class="sv-h">Top 50 posts</h2></summary>
     <p class="sv-sub">Click a column heading to rank by it. Click a caption to open the post.</p>
     <div class="sv-tablewrap">
       <table class="sv-table">
@@ -264,6 +282,7 @@ body { margin: 0; background: var(--color-bg); }
           <th class="sortable" data-sort="date">Posted</th>
           <th>Platform</th>
           <th>Format</th>
+          <th>Country</th>
           <th>Caption</th>
           <th class="num sortable" data-sort="views">Views</th>
           <th class="num sortable" data-sort="reach">Reached</th>
@@ -277,7 +296,36 @@ body { margin: 0; background: var(--color-bg); }
         <tbody data-draw="top-rows"></tbody>
       </table>
     </div>
-  </section>
+  </details>
+
+  <details class="sv-card" id="all">
+    <summary><h2 class="sv-h">All posts</h2><span class="sv-count" data-draw="all-count"></span></summary>
+    <div class="sv-tablebar">
+      <span data-draw="all-status"></span>
+      <button class="sv-reset" id="all-csv" type="button">Download these as CSV</button>
+    </div>
+    <div class="sv-tablewrap">
+      <table class="sv-table">
+        <thead><tr>
+          <th class="sortable" data-asort="date">Posted</th>
+          <th class="sortable" data-asort="platform">Platform</th>
+          <th class="sortable" data-asort="format">Format</th>
+          <th class="sortable" data-asort="country">Country</th>
+          <th>Caption</th>
+          <th class="num sortable" data-asort="views">Views</th>
+          <th class="num sortable" data-asort="reach">Reached</th>
+          <th class="num sortable" data-asort="likes">Likes</th>
+          <th class="num sortable" data-asort="comments">Comments</th>
+          <th class="num sortable" data-asort="shares">Shares</th>
+          <th class="num sortable" data-asort="saves">Saves</th>
+          <th class="num sortable" data-asort="follows">Follows</th>
+          <th class="num sortable" data-asort="eng_rate">Eng. rate</th>
+        </tr></thead>
+        <tbody data-draw="all-rows"></tbody>
+      </table>
+    </div>
+    <div class="sv-more"><button class="sv-reset" id="all-more" type="button" hidden>Show 100 more</button></div>
+  </details>
 
   <details class="sv-notes" id="notes">
     <summary>How the numbers are counted, and what's missing</summary>
@@ -285,6 +333,7 @@ body { margin: 0; background: var(--color-bg); }
       <li>Instagram and Facebook posts and reels come from Meta's API, refreshed daily (Facebook includes Reels that only appear on the Reels tab). Any Business Suite exports in your stats folder are combined with them: for each metric the larger lifetime value is kept, because the API under-reports some older posts. Instagram stories are only collected while they're live, or from exports.</li>
       <li>Meta changed its view metric over the years. Each exported post uses the highest of Views, Plays or Impressions. Facebook Reel views count replays, as Business Suite does.</li>
       <li>Engagements are likes (or Facebook reactions) plus comments, shares and saves. Engagement rate is engagements divided by the larger of accounts reached and views on Instagram and Facebook, and by views on TikTok, Threads and YouTube. Over several posts it is total engagements over total base.</li>
+      <li>Country is the place a post is about, guessed from its caption: country names, flag emojis, and well-known cities, regions and landmarks (also inside run-together hashtags like #amsterdamcity). The most mentioned country wins. Posts that name no place are "Not tagged". Add your own places with COUNTRY_KEYWORDS in settings.env.</li>
       <li>Reels and videos count as one format, Reel, on every platform; long YouTube videos are Video.</li>
       <li>Accounts reached on Facebook uses Facebook's "Viewers". Follows on Facebook are net follows.</li>
       <li>Older exports don't include every metric. A missing value counts as zero, so early years can show lower totals for some metrics.</li>

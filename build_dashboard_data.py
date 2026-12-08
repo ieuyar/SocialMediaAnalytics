@@ -22,16 +22,23 @@ import datetime as dt
 from collections import Counter
 from zoneinfo import ZoneInfo
 
+import countries
 from common import load_settings, stats_dir, write_csv
 
 COLUMNS = ["id", "platform", "content", "format", "date", "year", "month", "weekday", "hour",
            "views", "reach", "likes", "comments", "shares", "saves", "follows", "profile_visits",
-           "replies", "link_clicks", "watch_hours", "duration_sec", "er_base", "earnings_usd", "caption", "link"]
+           "replies", "link_clicks", "watch_hours", "duration_sec", "er_base", "earnings_usd", "country", "caption", "link"]
 
 # Reels and videos are the same thing for this dashboard, so both map to "Reel".
 META_FORMATS = {"IG reel": "Reel", "IG carousel": "Carousel", "IG image": "Photo", "IG video": "Reel",
                 "IG story": "Story", "Reel": "Reel", "Reels": "Reel", "Photo": "Photo", "Photos": "Photo",
                 "Videos": "Reel", "Video": "Reel", "Links": "Link", "Link": "Link", "Content": "Other"}
+
+
+def texts(caption, *more):
+    """The caption as shown (first 100 characters) plus the full text, which the country guess reads."""
+    caption = " ".join((caption or "").split())
+    return {"caption": caption[:100], "_text": " ".join([caption] + [m for m in more if m])}
 
 
 def num(x):
@@ -96,7 +103,7 @@ def meta_rows(base):
                         "duration_sec": first(d, "Duration (sec)"),
                         "er_base": max([v for v in (first(d, "Reach", "Viewers"), views) if v is not None], default=None),
                         "earnings_usd": earnings(d),
-                        "caption": " ".join((d.get("Description") or d.get("Title") or "").split())[:100],
+                        **texts(d.get("Description") or d.get("Title")),
                         "link": d.get("Permalink") or "",
                     }
                     key = (platform, d["Post ID"])
@@ -137,7 +144,7 @@ def tiktok_rows(base):
             "duration_sec": best("duration_sec"),
             # Engagement rate per view, like Threads and YouTube
             "er_base": views or None,
-            "caption": (p.get("caption") or b.get("caption") or "")[:100], "link": p.get("link") or b.get("link") or "",
+            **texts(p.get("caption") or b.get("caption")), "link": p.get("link") or b.get("link") or "",
         })
     return out
 
@@ -167,7 +174,7 @@ def threads_rows(base, tz):
                 "weekday": t.strftime("%a"), "hour": t.hour, "views": views, "reach": views,  # no reach in the Threads API
                 "likes": num(d.get("likes")), "comments": num(d.get("replies")),
                 "shares": sum(v for v in shares if v is not None) if any(v is not None for v in shares) else None,
-                "er_base": views or None, "caption": (d.get("text") or "")[:100], "link": d.get("permalink") or "",
+                "er_base": views or None, **texts(d.get("text")), "link": d.get("permalink") or "",
             })
     return out
 
@@ -197,7 +204,7 @@ def youtube_rows(base, tz):
                 "watch_hours": round(minutes / 60, 2) if minutes is not None else None,
                 "duration_sec": num(d.get("duration_sec")), "er_base": views or None,
                 "earnings_usd": num(d.get("earnings_usd")),
-                "caption": (d.get("title") or "")[:100], "link": d.get("link") or "",
+                **texts(d.get("title"), d.get("description")), "link": d.get("link") or "",
             })
     return out
 
@@ -232,7 +239,7 @@ def instagram_api_rows(base, tz):
                     "saves": num(d.get("saves")), "follows": num(d.get("follows")),
                     "profile_visits": num(d.get("profile_visits")), "replies": num(d.get("replies")),
                     "er_base": max([v for v in (reach, views) if v is not None], default=None),
-                    "caption": (d.get("caption") or "")[:100], "link": d.get("permalink") or "",
+                    **texts(d.get("caption")), "link": d.get("permalink") or "",
                 })
     return out
 
@@ -271,7 +278,7 @@ def facebook_api_rows(base, tz, exports):
                 "link_clicks": num(d.get("clicks")), "watch_hours": num(d.get("watch_hours")),
                 "earnings_usd": num(d.get("earnings_usd")),
                 "er_base": max([v for v in (reach, views) if v is not None], default=None),
-                "caption": (d.get("caption") or "")[:100], "link": d.get("permalink") or "",
+                **texts(d.get("caption")), "link": d.get("permalink") or "",
             })
     return out
 
@@ -341,6 +348,9 @@ def main():
     tz = ZoneInfo(settings.get("TIMEZONE") or "Europe/Amsterdam")
     exports = meta_rows(base)
     rows = merge(exports, instagram_api_rows(base, tz) + facebook_api_rows(base, tz, exports)) + tiktok_rows(base) + threads_rows(base, tz) + youtube_rows(base, tz)
+    countries.configure(settings.get("COUNTRY_KEYWORDS"))
+    for r in rows:
+        r["country"] = countries.country_of(r.get("_text") or r.get("caption"))
     rows.sort(key=lambda r: r["date"])
     write_csv(base / "dashboard_data.csv", [{k: clean(v) for k, v in r.items()} for r in rows], COLUMNS)
     fol = followers_history(base)

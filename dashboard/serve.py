@@ -10,6 +10,7 @@ Only the dashboard's own files and the two CSVs it reads are served; nothing els
 the repo or in your stats folder is reachable. Stop it with Ctrl+C.
 """
 import argparse
+import json
 import http.server
 import socket
 import sys
@@ -39,7 +40,7 @@ DEMO_BANNER = ('<div class="sv-demo">Sample data: every number and caption here 
                'Run <code>python3 dashboard/serve.py</code> without <code>--demo</code> to see your own.</div>')
 
 
-def make_handler(data_dir, demo_data=None):
+def make_handler(data_dir, demo_data=None, info=None):
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             path = self.path.split("?", 1)[0].split("#", 1)[0]
@@ -53,6 +54,8 @@ def make_handler(data_dir, demo_data=None):
                 if demo_data:
                     return self.send_bytes(demo_data[DATA[path]], "text/csv; charset=utf-8")
                 return self.send_file(data_dir / DATA[path], "text/csv; charset=utf-8")
+            if path == "/data/info.json":
+                return self.send_bytes(json.dumps(info).encode("utf-8"), "application/json")
             if path == "/favicon.ico":
                 self.send_response(204)
                 self.end_headers()
@@ -109,8 +112,11 @@ def main():
         posts, followers = demo.generate()
         demo_data = {"dashboard_data.csv": posts, "followers_history.csv": followers}
         data_dir = None
+        info = {"name": "Demo Creator", "handle": "democreator", "demo": True}
     else:
-        data_dir = stats_dir(load_settings())
+        settings = load_settings()
+        data_dir = stats_dir(settings)
+        info = {"name": settings.get("DASHBOARD_NAME", ""), "handle": settings.get("DASHBOARD_HANDLE", "").lstrip("@"), "demo": False}
         missing = [n for n in DATA.values() if not (data_dir / n).exists()]
         if missing:
             print("Not found in %s: %s" % (data_dir, ", ".join(missing)))
@@ -118,7 +124,7 @@ def main():
 
     host = "0.0.0.0" if args.lan else "127.0.0.1"
     try:
-        server = http.server.ThreadingHTTPServer((host, args.port), make_handler(data_dir, demo_data))
+        server = http.server.ThreadingHTTPServer((host, args.port), make_handler(data_dir, demo_data, info))
     except OSError as e:
         sys.exit("Can't use port %d (%s). Try --port 8050." % (args.port, e.strerror))
 
