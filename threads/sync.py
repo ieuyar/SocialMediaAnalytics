@@ -75,8 +75,8 @@ def long_lived(g, short_token, secret):
 
 
 def login(s):
-    require(s, "THREADS_APP_ID", "THREADS_APP_SECRET")
-    redirect = s.get("THREADS_REDIRECT_URI") or s.get("TIKTOK_REDIRECT_URI") or "https://etemvisuals.com/"
+    require(s, "THREADS_APP_ID", "THREADS_APP_SECRET", "THREADS_REDIRECT_URI")
+    redirect = s["THREADS_REDIRECT_URI"]
     state = secrets.token_urlsafe(16)
     url = AUTH_URL + "?" + urllib.parse.urlencode({
         "client_id": s["THREADS_APP_ID"], "redirect_uri": redirect, "scope": SCOPES,

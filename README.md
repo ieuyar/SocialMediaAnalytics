@@ -1,44 +1,74 @@
 # SocialMediaAnalytics
 
-Pulls statistics for Etem Visuals' social accounts into CSV files for the analytics dashboard, using each platform's official API.
+**Your own Supermetrics, for one creator.** Pulls post-level statistics from Instagram, Facebook, TikTok, Threads and YouTube through their official APIs, keeps the history in CSV files in a folder you own (a synced Google Drive folder works well), and merges everything into one table that any dashboard or BI tool can read.
 
-| Folder / file | What it does | Status |
-|---|---|---|
-| `tiktok/sync.py` | Every TikTok video with lifetime views, likes, comments and shares, plus a follower snapshot (TikTok Login Kit, `video.list`) | Live |
-| `meta/instagram.py` | Every Instagram post, reel and story with views, reach, likes, comments, shares, saves, follows (Meta Graph API) | Live |
-| `meta/login.py` | Connects the Meta app to your Page and Instagram, once | Live |
-| `meta/followers.py` | Daily follower history: Instagram's last ~30 days (rebuilt from daily gains), the Facebook Page up to 2 years back | Live |
-| `meta/facebook.py` | Facebook Page: followers, every post and reel with views, viewers, reactions, comments, shares, clicks, watch time, earnings | Live |
-| `threads/sync.py` | Threads: followers, every post with views, likes, replies, reposts, quotes, shares, and daily profile views (Threads API) | Live |
-| `youtube/sync.py` | YouTube: subscribers, every video and Short with views, likes, comments, shares, watch time, subscribers gained, earnings, and daily subscriber history since the channel began (YouTube Data and Analytics APIs) | Live |
-| `build_dashboard_data.py` | Merges all platforms into one `dashboard_data.csv` | Live |
-| `run_sync.sh` | Runs every sync, then the merge. Used by the daily schedule | Live |
-| `schedule.sh` | Installs the daily run on your Mac (launchd) | Live |
-| `common.py` | Shared settings and CSV helpers | |
+Built for the [Etem Visuals](https://etemvisuals.com) accounts: about 280K followers across five platforms, synced every morning since late 2026.
 
-Standard library only. Needs Python 3.9 or newer (`python3 --version`).
+![Dashboard built on dashboard_data.csv](docs/dashboard.png)
 
-## One-time setup
+- **Every post, every platform, one table.** Views, reach, likes, comments, shares, saves, follows, watch time and earnings in a single `dashboard_data.csv`, with the same columns everywhere.
+- **Follower history.** Followers per platform per day, rebuilt as far back as each API allows (YouTube since the channel began, Facebook two years, Instagram about 30 days, then grown by the daily run).
+- **No subscription, no server.** Python standard library only. A daily `launchd` job on your Mac does the work; your data never leaves your own accounts and folder.
+- **Official APIs only.** Your own developer apps, your own consent, polite request volumes. No scraping.
 
-1. Clone the repo to your Mac, outside Google Drive, and create your settings file:
+## How it works
+
+```mermaid
+flowchart LR
+    IG[Instagram] --> M[meta/instagram.py]
+    FB[Facebook Page] --> F[meta/facebook.py]
+    IG & FB --> FO[meta/followers.py]
+    TT[TikTok] --> T[tiktok/sync.py]
+    TH[Threads] --> TS[threads/sync.py]
+    YT[YouTube] --> Y[youtube/sync.py]
+    M & F & FO & T & TS & Y --> D[(STATS_DIR<br/>per-platform CSVs)]
+    D --> B[build_dashboard_data.py]
+    B --> C[dashboard_data.csv<br/>followers_history.csv]
+    C --> V[Dashboard / Power BI / Looker Studio / Qlik]
+```
+
+`run_sync.sh` runs every sync and then the merge; `schedule.sh` installs it as a daily job. A platform you haven't connected is skipped, and if one platform fails the others are still merged.
+
+| File | What it does |
+|---|---|
+| `meta/login.py` | Connects your Meta app to your Facebook Page and Instagram account, once |
+| `meta/instagram.py` | Every Instagram post, reel and story with views, reach, likes, comments, shares, saves, follows |
+| `meta/facebook.py` | Facebook Page: every post and reel with views, viewers, reactions, comments, shares, clicks, watch time, earnings |
+| `meta/followers.py` | Daily follower history for Instagram and the Facebook Page |
+| `tiktok/sync.py` | Every TikTok video with lifetime views, likes, comments and shares, plus a follower snapshot |
+| `threads/sync.py` | Threads: followers, every post with views, likes, replies, reposts, quotes, shares, and daily profile views |
+| `youtube/sync.py` | YouTube: subscribers, every video and Short with views, likes, comments, shares, watch time, subscribers gained, earnings, and daily subscriber history |
+| `build_dashboard_data.py` | Merges all platforms into `dashboard_data.csv` and `followers_history.csv` |
+| `run_sync.sh` / `schedule.sh` | Run everything / install the daily run (macOS `launchd`) |
+| `common.py` | Shared settings, HTTP and CSV helpers |
+
+## Requirements
+
+- Python 3.9 or newer (`python3 --version`). No packages to install.
+- macOS for the built-in daily schedule. The scripts themselves run anywhere; on Linux, call `run_sync.sh` from `cron`.
+- A developer app on each platform you want to track (free). The setup below walks through each one; budget 15 to 30 minutes per platform the first time.
+- An `https://` address you control to use as the OAuth redirect for TikTok and Threads (your website's home page is fine). YouTube logs in through `localhost` instead.
+
+## Setup
+
+1. Clone the repo, outside any synced folder, and create your settings file:
    ```sh
    git clone https://github.com/ieuyar/SocialMediaAnalytics.git
    cd SocialMediaAnalytics
    cp settings.example.env settings.env
    ```
-2. Open `settings.env` and fill in:
-   - `TIKTOK_CLIENT_KEY` and `TIKTOK_CLIENT_SECRET`: from TikTok for Developers, then your app, then **Sandbox**, then **Credentials**.
-   - `TIKTOK_REDIRECT_URI`: exactly the Redirect URI registered under Login Kit (currently `https://etemvisuals.com/`).
-   - `STATS_DIR`: your Social Media Statistics folder (already set to the Google Drive path).
+2. In `settings.env`, set `STATS_DIR` to the folder where the CSVs should go, and `TIMEZONE` to your time zone. Then fill in the keys for each platform as you connect it below.
 
-   `settings.env` is git-ignored. Never commit it or share the secret.
-3. Log in to TikTok once:
-   ```sh
-   python3 tiktok/sync.py login
-   ```
-   Your browser opens TikTok. Approve, and TikTok sends you to etemvisuals.com with `?code=...` in the address bar. Copy that **whole address** and paste it into Terminal. The login is saved in `.tokens/tiktok.json` (git-ignored) and renews itself.
+`settings.env` and the saved logins in `.tokens/` are git-ignored. Never commit them, and paste tokens only into Terminal, never into a chat or a document.
 
-## Connecting Instagram (Meta) once
+### TikTok
+
+1. [TikTok for Developers](https://developers.tiktok.com/): create an app, add **Login Kit**, and add the scopes `user.info.basic`, `user.info.stats` and `video.list`.
+2. Under Login Kit, register your redirect address. Put the same address in `settings.env` as `TIKTOK_REDIRECT_URI`, character for character.
+3. In **Sandbox**, add your own TikTok account under **Target users**, and copy the **Client key** and **Client secret** into `settings.env`.
+4. Run `python3 tiktok/sync.py login`. Your browser opens TikTok; approve, and TikTok sends you to your redirect address with `?code=...` in the address bar. Copy that **whole address** and paste it into Terminal. The login renews itself.
+
+### Instagram and Facebook (Meta)
 
 1. Meta for Developers: create an app (use case **Other**, type **Business**), keep it in **Development** mode, and add the **Instagram** product. Put the **App ID** and **App Secret** (App settings, Basic) in `settings.env`.
 2. Make sure the app belongs to your business portfolio (App settings, Basic, **Business portfolio**).
@@ -49,47 +79,46 @@ Standard library only. Needs Python 3.9 or newer (`python3 --version`).
 6. Copy the token and run `python3 meta/login.py`. Paste it into Terminal (input is hidden), never into a chat or a file.
 7. Run `python3 meta/instagram.py --full` for the first full pull.
 
-The system-user token never expires; nothing needs renewing. (A User Access Token from Graph API Explorer also works; the script swaps it for a long-lived one.) Meta only shares story insights for 24 hours, so stories are collected by the daily run while they're live; your old Business Suite story exports stay in the dashboard as history.
+The system-user token never expires; nothing needs renewing. (A User Access Token from Graph API Explorer also works; the script swaps it for a long-lived one.) Meta only shares story insights for 24 hours, so stories are collected by the daily run while they're live; any older Business Suite story exports you drop in the stats folder are kept as history.
 
-## Connecting Threads once
+### Threads
 
 Threads has its own API with its own login, separate from the Meta app above.
 
-1. Meta for Developers, **Create app**, use case **Access the Threads API** (call it e.g. "Etem Visuals Threads"). Keep it in Development mode.
+1. Meta for Developers, **Create app**, use case **Access the Threads API** (any name). Keep it in Development mode.
 2. **Use cases**, then **Access the Threads API**, then **Permissions**: make sure `threads_basic` and `threads_manage_insights` are added.
-3. Same use case, **Settings**: add `https://etemvisuals.com/` to **Redirect callback URLs** (also fill in the uninstall and delete callback URLs; the same address is fine). Copy the **Threads app ID** and **Threads app secret** into `settings.env` as `THREADS_APP_ID` and `THREADS_APP_SECRET`.
+3. Same use case, **Settings**: add your redirect address (the same `https://` address you put in `THREADS_REDIRECT_URI`) to **Redirect callback URLs** (also fill in the uninstall and delete callback URLs; the same address is fine). Copy the **Threads app ID** and **Threads app secret** into `settings.env` as `THREADS_APP_ID` and `THREADS_APP_SECRET`.
 4. **App roles**, then **Roles**, then **Add people**, role **Threads Tester**, your Threads username. Then accept the invite on Threads: profile, **Settings**, **Account**, **Website permissions**, **Invites**.
 5. Run `python3 threads/sync.py login`, allow access, and paste the address Threads sends you to (with `?code=...`) into Terminal.
 6. Run `python3 threads/sync.py --full` for the first pull.
 
 The token lasts 60 days and each daily run renews it, so it only needs logging in again if the Mac doesn't run the sync for two months.
 
-## Connecting YouTube once
+### YouTube
 
-1. [Google Cloud Console](https://console.cloud.google.com/): create a project (e.g. "Etem Visuals Analytics").
+1. [Google Cloud Console](https://console.cloud.google.com/): create a project (any name).
 2. **APIs & Services**, **Library**: enable **YouTube Data API v3** and **YouTube Analytics API**.
 3. **APIs & Services**, **OAuth consent screen** (Google Auth Platform): app name, your email, audience **External**. Add yourself under test users if asked, then on **Audience** press **Publish app** so the status is **In production**. In Testing, Google ends the login every 7 days.
 4. **Credentials**, **Create credentials**, **OAuth client ID**, type **Desktop app**. Put its client ID and secret in `settings.env` as `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET`.
-5. Run `python3 youtube/sync.py login`. Pick the account (and channel) that owns Etem Visuals (@ieuyar). Google warns the app isn't verified: **Advanced**, **Go to ... (unsafe)**; it's your own app. Google then sends you straight back to Terminal.
+5. Run `python3 youtube/sync.py login`. Pick the Google account, and the channel if it has several, that you want to track. Google warns the app isn't verified: **Advanced**, **Go to ... (unsafe)**; it's your own app. Google then sends you straight back to Terminal.
 6. Run `python3 youtube/sync.py`.
 
 Shorts are told apart by date and length (since September 2020; up to 60 seconds, or 3 minutes from 15 October 2024), since the API has no Shorts flag. Private and unlisted uploads are kept in the CSV but left out of the dashboard. YouTube Analytics lags 2 to 3 days, so the newest videos' watch time and the last days of subscriber history fill in later.
 
 ## Getting fresh numbers
 
-By hand:
 ```sh
-./run_sync.sh                     # all platforms, then dashboard_data.csv
-python3 tiktok/sync.py            # or just TikTok
-python3 meta/instagram.py         # or just Instagram (add --full to refresh every post)
-python3 meta/facebook.py          # or just the Facebook Page (add --full to refresh every post)
-python3 threads/sync.py           # or just Threads (add --full to refresh every post)
-python3 youtube/sync.py           # or just YouTube
-python3 meta/followers.py         # follower history (Instagram ~30 days back, Facebook up to 2 years)
-python3 build_dashboard_data.py   # or just the merge
+./run_sync.sh                     # every connected platform, then dashboard_data.csv
+python3 meta/instagram.py         # just Instagram (add --full to refresh every post)
+python3 meta/facebook.py          # just the Facebook Page (add --full to refresh every post)
+python3 tiktok/sync.py            # just TikTok
+python3 threads/sync.py           # just Threads (add --full to refresh every post)
+python3 youtube/sync.py           # just YouTube
+python3 meta/followers.py         # follower history for Instagram and Facebook
+python3 build_dashboard_data.py   # just the merge
 ```
 
-For Instagram and Facebook, until their syncs exist, drop new Meta Business Suite exports into `Instagram/Posts`, `Instagram/Stories` and `Facebook/Posts` in your stats folder.
+Daily runs refresh recent posts; the Sunday run refreshes everything. Older Meta Business Suite exports dropped into `Instagram/Posts`, `Instagram/Stories` and `Facebook/Posts` in your stats folder are merged in as history (useful for stories, whose insights Meta only shares for 24 hours).
 
 ## Run it automatically every day
 
@@ -109,8 +138,26 @@ If the log shows "Operation not permitted" for the Google Drive folder, give Pyt
 - One run a day is about 15 TikTok requests, and for Instagram one request per recent post plus a few. The Instagram sync reads Meta's usage headers and stops at 75% of the limit; the next run carries on.
 - Don't schedule it more than a few times a day; the numbers don't change meaningfully faster than that.
 - Keep `settings.env` and `.tokens/` private (both are git-ignored).
-- The TikTok app is in **Sandbox** mode, meant for testing with your own accounts. For long-term or client use, submit it for Production review (verify the URLs under **URL properties** first).
+- A TikTok app in **Sandbox** mode is meant for testing with your own accounts. It works for personal use; to track other people's accounts, submit it for Production review.
 - If a saved login expires or you revoke it (TikTok app: Settings, Security, Apps and services), the run fails with a notification. Run `python3 tiktok/sync.py login` once.
+
+## Building a dashboard on it
+
+`dashboard_data.csv` has one row per post or story, with the same columns for every platform:
+
+| Column | Meaning |
+|---|---|
+| `id`, `platform`, `content`, `format` | Post id, platform, content type, format (`Reel`, `Photo`, `Carousel`, `Story`, `Text`, `Video`, `Link`, `Other`) |
+| `date`, `year`, `month`, `weekday`, `hour` | When it was posted, in your `TIMEZONE` |
+| `views`, `reach` | Views and accounts reached (reach equals views where the platform has no reach metric) |
+| `likes`, `comments`, `shares`, `saves`, `replies` | Engagement counts |
+| `follows`, `profile_visits`, `link_clicks` | Follows and visits the post drove, where the platform reports them |
+| `watch_hours`, `duration_sec` | Watch time and video length |
+| `er_base` | The denominator for engagement rate on this row |
+| `earnings_usd` | Monetization earnings, where the platform reports them |
+| `caption`, `link` | First 100 characters of the caption, and the post's link |
+
+`followers_history.csv` has followers per platform per day. Point Power BI, Looker Studio, Qlik, Excel or a hand-built page at these two files; with `STATS_DIR` in a synced folder the dashboard updates itself after each morning run.
 
 ## What gets written (in `STATS_DIR`)
 
@@ -145,9 +192,16 @@ If the log shows "Operation not permitted" for the Google Drive folder, give Pyt
 - **Certificate errors**: something on the network inspects HTTPS. The script already trusts the macOS keychain; otherwise set `CA_BUNDLE` in `settings.env`.
 - **Fewer videos than your profile shows**: the API only returns public videos.
 
+- **A platform is skipped by `run_sync.sh`**: it only runs syncs whose login exists in `.tokens/`. Run that platform's `login` first.
+
 ## Notes on the numbers
 
-- Formats: reels and videos are one format, `Reel`, on every platform.
-- Engagement rate base (`er_base`): the larger of reach and views for Instagram and Facebook; follower count from the latest sync for TikTok.
-- `earnings_usd`: Facebook content monetization plus Stars, from the Business Suite exports (lifetime per post as of the export).
-- TikTok's API doesn't expose reach, saves or follows per video, so those columns stay empty for TikTok.
+- Reels and videos are one format, `Reel`, on every platform except long YouTube videos (`Video`). YouTube Shorts are told apart by date and length, since the API has no Shorts flag.
+- Engagement-rate base (`er_base`): the larger of reach and views for Instagram and Facebook; views for Threads and YouTube; followers at the latest sync for TikTok.
+- Facebook Reel views include replays (`fb_reels_total_plays`), matching what Meta shows in the app.
+- TikTok's API has no reach, saves or per-video follows, and YouTube and Threads have no reach either; reach is set to views there so totals aren't misleadingly low.
+- Some numbers only exist inside the apps (TikTok saves, for one) and some platforms don't offer affordable API access at all (X charges per call; Reddit closed new API access in 2026), so they aren't included.
+
+## License
+
+[MIT](LICENSE). Not affiliated with Meta, TikTok, Google or YouTube. You're responsible for following each platform's developer terms with your own apps.

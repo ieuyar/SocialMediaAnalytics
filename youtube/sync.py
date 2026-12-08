@@ -121,7 +121,7 @@ def login(s):
         "scope": " ".join(SCOPES), "access_type": "offline", "prompt": "select_account consent", "state": state,
         "code_challenge": challenge, "code_challenge_method": "S256", "include_granted_scopes": "true"})
     print("\nYour browser will open Google. Pick the Google account that owns the channel you want. If that")
-    print("account has more than one channel, Google then asks which one: pick it there (e.g. Etem Visuals, @ieuyar).")
+    print("account has more than one channel, Google then asks which one: pick it there.")
     print("Google may warn that the app isn't verified: click Advanced, then Go to ... (unsafe). It's your own app.\n")
     print("If the browser doesn't open, visit:\n%s\n" % url)
     threading.Thread(target=server.handle_request, daemon=True).start()
