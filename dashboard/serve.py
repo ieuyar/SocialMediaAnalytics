@@ -4,6 +4,7 @@
     python3 dashboard/serve.py --port 8050
     python3 dashboard/serve.py --lan      # also reachable from your phone on the same Wi-Fi
     python3 dashboard/serve.py --no-browser
+    python3 dashboard/serve.py --demo     # made-up sample data, no setup needed
 
 Only the dashboard's own files and the two CSVs it reads are served; nothing else in
 the repo or in your stats folder is reachable. Stop it with Ctrl+C.
@@ -17,7 +18,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
 from common import load_settings, stats_dir  # noqa: E402
+import demo  # noqa: E402
 
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -32,14 +35,23 @@ DATA = {
 }
 
 
-def make_handler(data_dir):
+DEMO_BANNER = ('<div class="sv-demo">Sample data: every number and caption here is made up. '
+               'Run <code>python3 dashboard/serve.py</code> without <code>--demo</code> to see your own.</div>')
+
+
+def make_handler(data_dir, demo_data=None):
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             path = self.path.split("?", 1)[0].split("#", 1)[0]
             if path in STATIC:
                 name, ctype = STATIC[path]
+                if demo_data and name == "index.html":
+                    page = (HERE / name).read_text(encoding="utf-8").replace('<div class="sv">', '<div class="sv">' + DEMO_BANNER, 1)
+                    return self.send_bytes(page.encode("utf-8"), ctype)
                 return self.send_file(HERE / name, ctype)
             if path in DATA:
+                if demo_data:
+                    return self.send_bytes(demo_data[DATA[path]], "text/csv; charset=utf-8")
                 return self.send_file(data_dir / DATA[path], "text/csv; charset=utf-8")
             if path == "/favicon.ico":
                 self.send_response(204)
@@ -55,6 +67,9 @@ def make_handler(data_dir):
             except OSError as e:
                 # Typically macOS refusing Terminal access to a Google Drive folder.
                 return self.send_error(500, "Can't read %s: %s" % (file.name, e.strerror))
+            self.send_bytes(body, ctype)
+
+        def send_bytes(self, body, ctype):
             self.send_response(200)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
@@ -86,17 +101,24 @@ def main():
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--lan", action="store_true", help="also listen on your local network (e.g. to open it on your phone)")
     ap.add_argument("--no-browser", action="store_true", help="don't open a browser tab")
+    ap.add_argument("--demo", action="store_true", help="show made-up sample data instead of yours (no settings needed)")
     args = ap.parse_args()
 
-    data_dir = stats_dir(load_settings())
-    missing = [n for n in DATA.values() if not (data_dir / n).exists()]
-    if missing:
-        print("Not found in %s: %s" % (data_dir, ", ".join(missing)))
-        print("Run ./run_sync.sh (or python3 build_dashboard_data.py) first.\n")
+    demo_data = None
+    if args.demo:
+        posts, followers = demo.generate()
+        demo_data = {"dashboard_data.csv": posts, "followers_history.csv": followers}
+        data_dir = None
+    else:
+        data_dir = stats_dir(load_settings())
+        missing = [n for n in DATA.values() if not (data_dir / n).exists()]
+        if missing:
+            print("Not found in %s: %s" % (data_dir, ", ".join(missing)))
+            print("Run ./run_sync.sh (or python3 build_dashboard_data.py) first, or try --demo.\n")
 
     host = "0.0.0.0" if args.lan else "127.0.0.1"
     try:
-        server = http.server.ThreadingHTTPServer((host, args.port), make_handler(data_dir))
+        server = http.server.ThreadingHTTPServer((host, args.port), make_handler(data_dir, demo_data))
     except OSError as e:
         sys.exit("Can't use port %d (%s). Try --port 8050." % (args.port, e.strerror))
 
@@ -107,7 +129,7 @@ def main():
         if ip:
             print("On your phone (same Wi-Fi): http://%s:%d/" % (ip, args.port))
         print("Anyone on this network can open it while it runs. Leave out --lan to keep it on this computer only.")
-    print("Reading data from %s" % data_dir)
+    print("Showing made-up sample data." if args.demo else "Reading data from %s" % data_dir)
     print("Reload the page after a sync to see new numbers. Ctrl+C to stop.")
     if not args.no_browser:
         webbrowser.open(url)

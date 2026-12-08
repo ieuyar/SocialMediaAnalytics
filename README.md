@@ -43,6 +43,16 @@ flowchart LR
 | `dashboard/serve.py` | Serves the dashboard on `localhost` (page in `dashboard/`) |
 | `common.py` | Shared settings, HTTP and CSV helpers |
 
+## Try it in 10 seconds
+
+```sh
+git clone https://github.com/ieuyar/SocialMediaAnalytics.git
+cd SocialMediaAnalytics
+python3 dashboard/serve.py --demo
+```
+
+The dashboard opens with fictional sample data for all five platforms, so you can see what you'll get before setting up any developer apps.
+
 ## Requirements
 
 - Python 3.9 or newer (`python3 --version`). No packages to install.
@@ -147,6 +157,7 @@ If the log shows "Operation not permitted" for the Google Drive folder, give Pyt
 ```sh
 python3 dashboard/serve.py          # opens http://localhost:8000
 python3 dashboard/serve.py --lan    # also open it on your phone, on the same Wi-Fi
+python3 dashboard/serve.py --demo   # made-up sample data: try it before connecting anything
 ```
 
 A local page that reads `dashboard_data.csv` and `followers_history.csv` straight from your `STATS_DIR`: an Overview and a tab per platform, filters by format, year, month and caption, headline numbers, follower history per platform, views and engagement over time, best day and hour to post, Facebook monetization, and a sortable Top 50. Reload it after a sync to see the new numbers. Filters are kept in the address bar, so a view can be bookmarked.
@@ -209,7 +220,7 @@ Nothing to install and nothing leaves your computer: the server is the Python st
 ## Notes on the numbers
 
 - Reels and videos are one format, `Reel`, on every platform except long YouTube videos (`Video`). YouTube Shorts are told apart by date and length, since the API has no Shorts flag.
-- Engagement-rate base (`er_base`): the larger of reach and views for Instagram and Facebook; views for Threads and YouTube; followers at the latest sync for TikTok.
+- Engagement-rate base (`er_base`): the larger of reach and views for Instagram and Facebook; views for TikTok, Threads and YouTube.
 - Facebook Reel views include replays (`fb_reels_total_plays`), matching what Meta shows in the app.
 - TikTok's API has no reach, saves or per-video follows, and YouTube and Threads have no reach either; reach is set to views there so totals aren't misleadingly low.
 - Some numbers only exist inside the apps (TikTok saves, for one) and some platforms don't offer affordable API access at all (X charges per call; Reddit closed new API access in 2026), so they aren't included.

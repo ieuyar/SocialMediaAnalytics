@@ -105,22 +105,11 @@ def meta_rows(base):
     return list(rows.values())
 
 
-def latest_followers(base):
-    """TikTok engagement rate uses followers as its base: the count from the most recent sync."""
-    f = base / "TikTok" / "tiktok_profile_history.csv"
-    if not f.exists():
-        return None
-    with open(f, encoding="utf-8", newline="") as fh:
-        rows = [r for r in csv.DictReader(fh) if num(r.get("followers"))]
-    return num(rows[-1]["followers"]) if rows else None
-
-
 def tiktok_rows(base):
     f = base / "TikTok" / "tiktok_videos.csv"
     if not f.exists():
         print("No TikTok/tiktok_videos.csv yet (run tiktok/sync.py first). Skipping TikTok.")
         return []
-    followers = latest_followers(base)
     out = []
     with open(f, encoding="utf-8", newline="") as fh:
         for d in csv.DictReader(fh):
@@ -129,7 +118,9 @@ def tiktok_rows(base):
                 "date": d["date"], "year": d["year"], "month": d["month"], "weekday": d["weekday"], "hour": d["hour"],
                 # TikTok's API has no reach; views stand in for it, so reach totals and charts include TikTok
                 "views": num(d["views"]), "reach": num(d["views"]), "likes": num(d["likes"]), "comments": num(d["comments"]),
-                "shares": num(d["shares"]), "duration_sec": num(d["duration_sec"]), "er_base": followers,
+                "shares": num(d["shares"]), "duration_sec": num(d["duration_sec"]),
+                # Engagement rate per view, like Threads and YouTube. (Per follower gave viral videos rates in the thousands of %.)
+                "er_base": num(d["views"]) or None,
                 "caption": (d.get("caption") or "")[:100], "link": d.get("link") or "",
             })
     return out

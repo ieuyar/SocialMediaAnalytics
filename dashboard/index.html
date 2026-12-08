@@ -33,6 +33,8 @@ body { margin: 0; background: var(--color-bg); }
 .dash-select { font: inherit; font-size: var(--cds-font-size-body); background: var(--color-bg); color: var(--color-fg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 0 8px; height: 34px; min-width: 120px; }
 .dash-skeleton { color: var(--color-fg-muted); }
 [hidden] { display: none !important; }
+.sv-demo { background: var(--color-panel); border: 1px dashed var(--color-fg-muted); border-radius: var(--cds-radius); padding: var(--cds-pad-sm) var(--cds-pad-md); font-size: var(--cds-font-size-body); color: var(--color-fg-muted); }
+.sv-demo code { font-size: 0.95em; }
 .sv-status { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
 .sv-error { background: var(--color-panel); border: 1px solid var(--color-bad); color: var(--color-fg); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); }
 
@@ -282,11 +284,11 @@ body { margin: 0; background: var(--color-bg); }
     <ul>
       <li>Instagram and Facebook posts and reels come from Meta's API, refreshed daily (Facebook includes Reels that only appear on the Reels tab). Any Business Suite exports in your stats folder are combined with them: for each metric the larger lifetime value is kept, because the API under-reports some older posts. Instagram stories are only collected while they're live, or from exports.</li>
       <li>Meta changed its view metric over the years. Each exported post uses the highest of Views, Plays or Impressions. Facebook Reel views count replays, as Business Suite does.</li>
-      <li>Engagements are likes (or Facebook reactions) plus comments, shares and saves. Engagement rate is engagements divided by the larger of accounts reached and views on Instagram and Facebook, by views on Threads and YouTube, and by follower count on TikTok. Over several posts it is total engagements over total base.</li>
+      <li>Engagements are likes (or Facebook reactions) plus comments, shares and saves. Engagement rate is engagements divided by the larger of accounts reached and views on Instagram and Facebook, and by views on TikTok, Threads and YouTube. Over several posts it is total engagements over total base.</li>
       <li>Reels and videos count as one format, Reel, on every platform; long YouTube videos are Video.</li>
       <li>Accounts reached on Facebook uses Facebook's "Viewers". Follows on Facebook are net follows.</li>
       <li>Older exports don't include every metric. A missing value counts as zero, so early years can show lower totals for some metrics.</li>
-      <li>TikTok's API has no reach, saves or per-video follows, so a video's views count as its accounts reached and those columns stay empty. Its engagement rate uses today's follower count, so older videos read lower than they were at the time.</li>
+      <li>TikTok's API has no reach, saves or per-video follows, so a video's views count as its accounts reached and those columns stay empty. Its engagement rate uses views as the base.</li>
       <li>Threads: replies count as comments; reposts, quotes and shares count as shares. Threads has no reach, saves or follows per post, so views count as accounts reached.</li>
       <li>YouTube: public videos and Shorts only. Shorts are told apart by date and length (from September 2020; up to 60 seconds, or 3 minutes from 15 October 2024). Subscribers gained show as follows. Views count as accounts reached. Analytics lags 2 to 3 days.</li>
     </ul>
