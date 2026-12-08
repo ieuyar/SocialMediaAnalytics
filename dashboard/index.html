@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Social media performance</title>
+<style>
+:root {
+  --font-anthropic-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-anthropic-serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --color-bg: #faf9f5; --color-panel: #ffffff; --color-fg: #1f1e1d; --color-fg-muted: #6b6a66;
+  --color-border-line: #e6e3da; --color-ok: #2e7d4f; --color-bad: #b3261e;
+  --cds-text-secondary: #6b6a66; --cds-chart-axis: #cfcbc0; --cds-chart-grid: #eeebe3;
+  --cds-surface-popover: #ffffff; --cds-border: #e6e3da; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.10);
+  --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 12px; --cds-gap-lg: 20px;
+  --cds-pad-xs: 4px; --cds-pad-sm: 8px; --cds-pad-md: 12px; --cds-pad-lg: 16px;
+  --cds-radius: 8px; --cds-font-weight-medium: 600;
+  --cds-font-size-title: 26px; --cds-font-size-heading: 17px; --cds-font-size-body: 14px; --cds-font-size-caption: 12px;
+  --accent-1: #5b6cc7; --accent-2: #c7703b;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #1c1b19; --color-panel: #262523; --color-fg: #f0eee6; --color-fg-muted: #a8a59c;
+    --color-border-line: #3a3935; --color-ok: #6cc28f; --color-bad: #f08b84;
+    --cds-text-secondary: #a8a59c; --cds-chart-axis: #4a4844; --cds-chart-grid: #33322e;
+    --cds-surface-popover: #2e2d2a; --cds-border: #3a3935; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.4);
+    --accent-1: #8f9ce6; --accent-2: #e59a6a;
+  }
+}
+body { margin: 0; background: var(--color-bg); }
+.page { max-width: 1280px; margin: 0 auto; padding: 28px 24px 48px; }
+.dash-select { font: inherit; font-size: var(--cds-font-size-body); background: var(--color-bg); color: var(--color-fg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 0 8px; height: 34px; min-width: 120px; }
+.dash-skeleton { color: var(--color-fg-muted); }
+[hidden] { display: none !important; }
+.sv-status { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.sv-error { background: var(--color-panel); border: 1px solid var(--color-bad); color: var(--color-fg); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); }
+
+.sv { display: flex; flex-direction: column; gap: var(--cds-gap-lg); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+.sv-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+.sv-lede { margin: var(--cds-gap-xs) 0 0; color: var(--color-fg-muted); font-size: var(--cds-font-size-body); }
+.sv-lede b { color: var(--color-fg); font-variant-numeric: tabular-nums; }
+.sv-filters { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: flex-end; }
+.sv-filters label { display: flex; flex-direction: column; gap: var(--cds-gap-xs); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.sv-search { font: inherit; font-size: var(--cds-font-size-body); background-color: var(--color-bg); color: var(--color-fg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 6px 10px; min-width: 180px; height: 34px; box-sizing: border-box; }
+.sv-reset { font: inherit; font-size: var(--cds-font-size-body); background: var(--color-panel); color: var(--color-fg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 0 var(--cds-pad-md); cursor: pointer; height: 34px; }
+.sv-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--cds-gap-sm); }
+.sv-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+.sv-kpi { padding: var(--cds-pad-md); }
+.sv-k { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.sv-v { font-weight: var(--cds-font-weight-medium); letter-spacing: -0.01em; font-size: 24px; font-variant-numeric: tabular-nums; margin-top: var(--cds-gap-xs); min-height: 1.2em; white-space: nowrap; }
+.sv-h { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); }
+.sv-sub { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0 0 var(--cds-gap-md); }
+.sv-headrow { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--cds-gap-sm); }
+.sv-headrow label { display: flex; flex-direction: column; gap: var(--cds-gap-xs); }
+.sv-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--cds-gap-lg); }
+.sv-chart { position: relative; min-height: 220px; }
+.sv-chart svg { display: block; width: 100%; overflow: visible; }
+.sv-chart .tick text, .sv-chart .sv-lbl { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+.sv-chart .domain, .sv-chart .tick line { stroke: var(--cds-chart-axis); }
+.sv-chart .sv-gridline line { stroke: var(--cds-chart-grid); }
+.sv-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-bottom: var(--cds-gap-sm); }
+.sv-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; background: var(--sw); vertical-align: -1px; }
+.sv-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-sm) var(--cds-pad-md); font-size: var(--cds-font-size-caption); white-space: nowrap; z-index: 2; }
+.sv-tip .t { color: var(--cds-text-secondary); }
+.sv-empty { color: var(--color-fg-muted); font-size: var(--cds-font-size-body); padding: var(--cds-pad-lg) 0; }
+.sv-tablewrap { overflow-x: auto; }
+.sv-table { width: 100%; border-collapse: collapse; font-size: var(--cds-font-size-body); }
+.sv-table th { text-align: left; font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+.sv-table th.sortable { cursor: pointer; }
+.sv-table th.sorted { color: var(--color-fg); }
+.sv-table th.sorted::after { content: " ↓"; }
+.sv-table td { padding: var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); vertical-align: top; }
+.sv-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sv-table .cap { min-width: 220px; max-width: 380px; }
+.sv-table a { color: inherit; }
+.sv-table .clamp { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sv-table .nowrap { white-space: nowrap; }
+.sv-tabs { display: flex; gap: var(--cds-gap-xs); border-bottom: 1px solid var(--color-border-line); overflow-x: auto; }
+.sv-tab { font: inherit; font-size: var(--cds-font-size-body); background: none; border: 0; border-bottom: 2px solid transparent; color: var(--color-fg-muted); padding: var(--cds-pad-sm) var(--cds-pad-md); cursor: pointer; white-space: nowrap; margin-bottom: -1px; }
+.sv-tab:hover { color: var(--color-fg); }
+.sv-tab.active { color: var(--color-fg); border-bottom-color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+.sv-fgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--cds-gap-lg); min-height: 160px; }
+.sv-fcell { position: relative; min-width: 0; }
+.sv-fcell svg { display: block; width: 100%; overflow: visible; }
+.sv-fcell .tick text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+.sv-fcell .domain, .sv-fcell .tick line { stroke: var(--cds-chart-axis); }
+.sv-fhead { display: flex; justify-content: space-between; align-items: baseline; gap: var(--cds-gap-sm); margin-bottom: var(--cds-gap-xs); }
+.sv-fname { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.sv-fnow { font-weight: var(--cds-font-weight-medium); font-size: var(--cds-font-size-heading); font-variant-numeric: tabular-nums; }
+.sv-fdelta { font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+.sv-notes { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.sv-notes summary { cursor: pointer; }
+.sv-notes ul { margin: var(--cds-gap-sm) 0 0; padding-left: 1.2em; }
+.sv-notes li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<div class="page">
+<div class="sv">
+  <div class="sv-headrow">
+    <div>
+      <h1 class="sv-title" id="title">Social media performance</h1>
+      <p class="sv-lede" id="lede"><b data-draw="lede-views" class="dash-skeleton">—</b> views and <b data-draw="lede-eng" class="dash-skeleton">—</b> engagements across <b data-draw="lede-posts" class="dash-skeleton">—</b> posts and stories in this selection.</p>
+    </div>
+    <div class="sv-status" data-draw="status"></div>
+  </div>
+
+  <div class="sv-error" id="load-error" hidden></div>
+
+  <nav class="sv-tabs" id="tabs" role="tablist" aria-label="Platform">
+    <button type="button" class="sv-tab" role="tab" data-tab="">Overview</button>
+    <button type="button" class="sv-tab" role="tab" data-tab="Instagram">Instagram</button>
+    <button type="button" class="sv-tab" role="tab" data-tab="Facebook">Facebook</button>
+    <button type="button" class="sv-tab" role="tab" data-tab="TikTok">TikTok</button>
+    <button type="button" class="sv-tab" role="tab" data-tab="Threads">Threads</button>
+    <button type="button" class="sv-tab" role="tab" data-tab="YouTube">YouTube</button>
+  </nav>
+
+  <div class="sv-filters" id="filters">
+    <label data-only="Instagram,">Posts or stories
+      <select class="dash-select" id="f-content" aria-label="Posts or stories">
+        <option value="">Posts &amp; stories</option>
+        <option value="Post">Posts only</option>
+        <option value="Story">Stories only</option>
+      </select>
+    </label>
+    <label>Format
+      <select class="dash-select" data-draw="f-format" aria-label="Format"></select>
+    </label>
+    <label>Year
+      <select class="dash-select" data-draw="f-year" aria-label="Year"></select>
+    </label>
+    <label>Month
+      <select class="dash-select" id="f-month" aria-label="Month">
+        <option value="">All months</option>
+        <option value="01">January</option><option value="02">February</option><option value="03">March</option>
+        <option value="04">April</option><option value="05">May</option><option value="06">June</option>
+        <option value="07">July</option><option value="08">August</option><option value="09">September</option>
+        <option value="10">October</option><option value="11">November</option><option value="12">December</option>
+      </select>
+    </label>
+    <label>Caption contains
+      <input class="sv-search" id="f-q" type="search" placeholder="e.g. sunset" aria-label="Caption contains">
+    </label>
+    <button class="sv-reset" id="reset" type="button">Reset filters</button>
+  </div>
+
+  <div class="sv-kpis" id="kpis">
+    <div class="sv-card sv-kpi" id="kpi-followers"><div class="sv-k">Followers now</div><div class="sv-v dash-skeleton" data-draw="k-followers">—</div></div>
+    <div class="sv-card sv-kpi" id="kpi-views"><div class="sv-k">Views</div><div class="sv-v dash-skeleton" data-draw="k-views">—</div></div>
+    <div class="sv-card sv-kpi" id="kpi-earnings" data-only="Facebook"><div class="sv-k">Earnings</div><div class="sv-v dash-skeleton" data-draw="k-earnings">—</div></div>
+    <div class="sv-card sv-kpi" id="kpi-reach"><div class="sv-k">Accounts reached</div><div class="sv-v dash-skeleton" data-draw="k-reach">—</div></div>
+    <div class="sv-card sv-kpi" id="kpi-eng"><div class="sv-k">Engagements</div><div class="sv-v dash-skeleton" data-draw="k-eng">—</div></div>
+    <div class="sv-card sv-kpi" id="kpi-er"><div class="sv-k">Engagement rate</div><div class="sv-v dash-skeleton" data-draw="k-er">—</div></div>
+    <div class="sv-card sv-kpi" id="kpi-likes"><div class="sv-k">Likes &amp; reactions</div><div class="sv-v dash-skeleton" data-draw="k-likes">—</div></div>
+    <div class="sv-card sv-kpi" id="kpi-comments"><div class="sv-k">Comments</div><div class="sv-v dash-skeleton" data-draw="k-comments">—</div></div>
+    <div class="sv-card sv-kpi" id="kpi-shares"><div class="sv-k">Shares</div><div class="sv-v dash-skeleton" data-draw="k-shares">—</div></div>
+    <div class="sv-card sv-kpi" id="kpi-saves" data-hide="TikTok,Threads,YouTube"><div class="sv-k">Saves</div><div class="sv-v dash-skeleton" data-draw="k-saves">—</div></div>
+    <div class="sv-card sv-kpi" id="kpi-follows" data-hide="TikTok,Threads"><div class="sv-k">Follows from content</div><div class="sv-v dash-skeleton" data-draw="k-follows">—</div></div>
+    <div class="sv-card sv-kpi" id="kpi-posts"><div class="sv-k">Posts &amp; stories</div><div class="sv-v dash-skeleton" data-draw="k-posts">—</div></div>
+  </div>
+
+  <section class="sv-card" id="followers">
+    <h2 class="sv-h">Followers over time</h2>
+    <p class="sv-sub">One chart per platform, each on its own scale, from the counts saved by the daily sync.</p>
+    <div class="sv-fgrid" data-draw="followers-chart"></div>
+  </section>
+
+  <section class="sv-card" id="monetization" data-only="Facebook">
+    <h2 class="sv-h">Monetization</h2>
+    <p class="sv-sub">Facebook content monetization plus Stars. Each post's earnings are its lifetime total, counted in the month it was posted.</p>
+    <div class="sv-kpis">
+      <div class="sv-card sv-kpi"><div class="sv-k">Earnings</div><div class="sv-v dash-skeleton" data-draw="m-earnings">—</div></div>
+      <div class="sv-card sv-kpi"><div class="sv-k">Per 1,000 views on earning posts</div><div class="sv-v dash-skeleton" data-draw="m-rpm">—</div></div>
+      <div class="sv-card sv-kpi"><div class="sv-k">Posts that earned</div><div class="sv-v dash-skeleton" data-draw="m-posts">—</div></div>
+      <div class="sv-card sv-kpi"><div class="sv-k">Best post</div><div class="sv-v dash-skeleton" data-draw="m-best">—</div></div>
+    </div>
+    <h3 class="sv-h" style="margin-top: var(--cds-gap-lg)">Earnings by month posted</h3>
+    <div class="sv-chart" data-draw="money-chart"></div>
+    <h3 class="sv-h" style="margin-top: var(--cds-gap-lg)">Top earning posts</h3>
+    <div class="sv-tablewrap">
+      <table class="sv-table">
+        <thead><tr>
+          <th>Posted</th><th>Format</th><th>Caption</th>
+          <th class="num">Views</th><th class="num">Earnings</th><th class="num">Per 1K views</th>
+        </tr></thead>
+        <tbody data-draw="money-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="sv-card" id="trend">
+    <div class="sv-headrow">
+      <div>
+        <h2 class="sv-h">Over time</h2>
+        <p class="sv-sub">By year of posting, or by month once you pick a year.</p>
+      </div>
+      <label class="sv-k">Show
+        <select class="dash-select" id="f-metric" aria-label="Metric for the time chart">
+          <option value="views">Views</option>
+          <option value="reach">Accounts reached</option>
+          <option value="engagements">Engagements</option>
+          <option value="likes">Likes &amp; reactions</option>
+          <option value="comments">Comments</option>
+          <option value="shares">Shares</option>
+          <option value="saves">Saves</option>
+          <option value="follows">Follows</option>
+          <option value="posts">Number of posts</option>
+        </select>
+      </label>
+    </div>
+    <div class="sv-chart" data-draw="trend-chart"></div>
+  </section>
+
+  <div class="sv-grid2">
+    <section class="sv-card" id="formats">
+      <h2 class="sv-h">By format</h2>
+      <p class="sv-sub">Total views, with average views per post.</p>
+      <div class="sv-chart" data-draw="format-chart"></div>
+    </section>
+    <section class="sv-card" id="engmix">
+      <h2 class="sv-h">How people engage</h2>
+      <p class="sv-sub">Likes, comments, shares, saves and follows in this selection.</p>
+      <div class="sv-chart" data-draw="eng-chart"></div>
+    </section>
+  </div>
+
+  <div class="sv-grid2">
+    <section class="sv-card" id="weekday">
+      <h2 class="sv-h">Best day to post</h2>
+      <p class="sv-sub">Average views per post by the day it was published.</p>
+      <div class="sv-chart" data-draw="weekday-chart"></div>
+    </section>
+    <section class="sv-card" id="hour">
+      <h2 class="sv-h">Best time to post</h2>
+      <p class="sv-sub">Average views per post by hour published, in the time zone set in settings.env.</p>
+      <div class="sv-chart" data-draw="hour-chart"></div>
+    </section>
+  </div>
+
+  <section class="sv-card" id="split">
+    <h2 class="sv-h">Platforms and content types</h2>
+    <p class="sv-sub">Each platform's posts and stories side by side.</p>
+    <div class="sv-tablewrap">
+      <table class="sv-table">
+        <thead><tr>
+          <th>Platform</th><th>Type</th><th class="num">Posts</th><th class="num">Views</th><th class="num">Avg views</th>
+          <th class="num">Reached</th><th class="num">Engagements</th><th class="num">Eng. rate</th><th class="num">Follows</th>
+        </tr></thead>
+        <tbody data-draw="split-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="sv-card" id="top">
+    <h2 class="sv-h">Top 50 posts</h2>
+    <p class="sv-sub">Click a column heading to rank by it. Click a caption to open the post.</p>
+    <div class="sv-tablewrap">
+      <table class="sv-table">
+        <thead><tr>
+          <th class="sortable" data-sort="date">Posted</th>
+          <th>Platform</th>
+          <th>Format</th>
+          <th>Caption</th>
+          <th class="num sortable" data-sort="views">Views</th>
+          <th class="num sortable" data-sort="reach">Reached</th>
+          <th class="num sortable" data-sort="likes">Likes</th>
+          <th class="num sortable" data-sort="comments">Comments</th>
+          <th class="num sortable" data-sort="shares">Shares</th>
+          <th class="num sortable" data-sort="saves">Saves</th>
+          <th class="num sortable" data-sort="follows">Follows</th>
+          <th class="num sortable" data-sort="eng_rate">Eng. rate</th>
+        </tr></thead>
+        <tbody data-draw="top-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details class="sv-notes" id="notes">
+    <summary>How the numbers are counted, and what's missing</summary>
+    <ul>
+      <li>Instagram and Facebook posts and reels come from Meta's API, refreshed daily (Facebook includes Reels that only appear on the Reels tab). Any Business Suite exports in your stats folder are combined with them: for each metric the larger lifetime value is kept, because the API under-reports some older posts. Instagram stories are only collected while they're live, or from exports.</li>
+      <li>Meta changed its view metric over the years. Each exported post uses the highest of Views, Plays or Impressions. Facebook Reel views count replays, as Business Suite does.</li>
+      <li>Engagements are likes (or Facebook reactions) plus comments, shares and saves. Engagement rate is engagements divided by the larger of accounts reached and views on Instagram and Facebook, by views on Threads and YouTube, and by follower count on TikTok. Over several posts it is total engagements over total base.</li>
+      <li>Reels and videos count as one format, Reel, on every platform; long YouTube videos are Video.</li>
+      <li>Accounts reached on Facebook uses Facebook's "Viewers". Follows on Facebook are net follows.</li>
+      <li>Older exports don't include every metric. A missing value counts as zero, so early years can show lower totals for some metrics.</li>
+      <li>TikTok's API has no reach, saves or per-video follows, so a video's views count as its accounts reached and those columns stay empty. Its engagement rate uses today's follower count, so older videos read lower than they were at the time.</li>
+      <li>Threads: replies count as comments; reposts, quotes and shares count as shares. Threads has no reach, saves or follows per post, so views count as accounts reached.</li>
+      <li>YouTube: public videos and Shorts only. Shorts are told apart by date and length (from September 2020; up to 60 seconds, or 3 minutes from 15 October 2024). Subscribers gained show as follows. Views count as accounts reached. Analytics lags 2 to 3 days.</li>
+    </ul>
+  </details>
+</div>
+</div>
+<script src="vendor/d3.min.js"></script>
+<script src="dash.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -24,7 +24,7 @@ flowchart LR
     M & F & FO & T & TS & Y --> D[(STATS_DIR<br/>per-platform CSVs)]
     D --> B[build_dashboard_data.py]
     B --> C[dashboard_data.csv<br/>followers_history.csv]
-    C --> V[Dashboard / Power BI / Looker Studio / Qlik]
+    C --> V[dashboard/serve.py<br/>or Power BI / Looker Studio / Qlik]
 ```
 
 `run_sync.sh` runs every sync and then the merge; `schedule.sh` installs it as a daily job. A platform you haven't connected is skipped, and if one platform fails the others are still merged.
@@ -40,6 +40,7 @@ flowchart LR
 | `youtube/sync.py` | YouTube: subscribers, every video and Short with views, likes, comments, shares, watch time, subscribers gained, earnings, and daily subscriber history |
 | `build_dashboard_data.py` | Merges all platforms into `dashboard_data.csv` and `followers_history.csv` |
 | `run_sync.sh` / `schedule.sh` | Run everything / install the daily run (macOS `launchd`) |
+| `dashboard/serve.py` | Serves the dashboard on `localhost` (page in `dashboard/`) |
 | `common.py` | Shared settings, HTTP and CSV helpers |
 
 ## Requirements
@@ -141,7 +142,18 @@ If the log shows "Operation not permitted" for the Google Drive folder, give Pyt
 - A TikTok app in **Sandbox** mode is meant for testing with your own accounts. It works for personal use; to track other people's accounts, submit it for Production review.
 - If a saved login expires or you revoke it (TikTok app: Settings, Security, Apps and services), the run fails with a notification. Run `python3 tiktok/sync.py login` once.
 
-## Building a dashboard on it
+## The dashboard
+
+```sh
+python3 dashboard/serve.py          # opens http://localhost:8000
+python3 dashboard/serve.py --lan    # also open it on your phone, on the same Wi-Fi
+```
+
+A local page that reads `dashboard_data.csv` and `followers_history.csv` straight from your `STATS_DIR`: an Overview and a tab per platform, filters by format, year, month and caption, headline numbers, follower history per platform, views and engagement over time, best day and hour to post, Facebook monetization, and a sortable Top 50. Reload it after a sync to see the new numbers. Filters are kept in the address bar, so a view can be bookmarked.
+
+Nothing to install and nothing leaves your computer: the server is the Python standard library, [d3](https://d3js.org) is bundled in `dashboard/vendor/`, and only the dashboard's own files and those two CSVs are served. With `--lan`, anyone on your network can open it while it runs.
+
+## Using another BI tool
 
 `dashboard_data.csv` has one row per post or story, with the same columns for every platform:
 
@@ -157,7 +169,7 @@ If the log shows "Operation not permitted" for the Google Drive folder, give Pyt
 | `earnings_usd` | Monetization earnings, where the platform reports them |
 | `caption`, `link` | First 100 characters of the caption, and the post's link |
 
-`followers_history.csv` has followers per platform per day. Point Power BI, Looker Studio, Qlik, Excel or a hand-built page at these two files; with `STATS_DIR` in a synced folder the dashboard updates itself after each morning run.
+`followers_history.csv` has followers per platform per day. Point Power BI, Looker Studio, Qlik or Excel at these two files; with `STATS_DIR` in a synced folder the dashboard updates itself after each morning run.
 
 ## What gets written (in `STATS_DIR`)
 
