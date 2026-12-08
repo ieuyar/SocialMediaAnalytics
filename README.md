@@ -252,7 +252,7 @@ Nothing to install and nothing leaves your computer: the server is the Python st
 
 - Reels and videos are one format, `Reel`, on every platform except long YouTube videos (`Video`). YouTube Shorts are told apart by date and length, since the API has no Shorts flag.
 - Engagement-rate base (`er_base`): the larger of reach and views for Instagram and Facebook; views for TikTok, Threads and YouTube.
-- Country comes from the caption: country names, flag emojis, and well-known cities, regions and landmarks, also inside run-together hashtags (#amsterdamcity). The country mentioned most wins. Add places it doesn't know with `COUNTRY_KEYWORDS` in `settings.env` (e.g. `COUNTRY_KEYWORDS=my village:Germany`) or extend `PLACES` in `countries.py`.
+- Country comes from the caption: country names, flag emojis, and well-known cities, regions and landmarks, also inside run-together hashtags (#amsterdamcity). The country mentioned most wins. Add places it doesn't know with `COUNTRY_KEYWORDS` in `settings.env` (e.g. `COUNTRY_KEYWORDS=my village:Germany`) or extend `PLACES` in `countries.py`. To set the country of a single post, add a row to `country_overrides.csv` in `STATS_DIR` (columns `id,country,note`, with the `id` from `dashboard_data.csv`); those always win.
 - Facebook Reel views include replays (`fb_reels_total_plays`), matching what Meta shows in the app.
 - TikTok's personal API has no reach or saves; with the business API both are real. Neither has follows per video. YouTube and Threads have no reach either. Where reach is missing it's set to views, so totals aren't misleadingly low.
 - Some platforms don't offer affordable API access at all (X charges per call; Reddit closed new API access in 2026), so they aren't included.

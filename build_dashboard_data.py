@@ -342,6 +342,15 @@ def followers_history(base):
     return sorted(by_day.values(), key=lambda r: (r["date"], r["platform"]))
 
 
+def country_overrides(base):
+    """country_overrides.csv in STATS_DIR: id,country[,note]. Fixes the caption guess for single posts."""
+    f = base / "country_overrides.csv"
+    if not f.exists():
+        return {}
+    with open(f, encoding="utf-8", newline="") as fh:
+        return {r["id"].strip(): r["country"].strip() for r in csv.DictReader(fh) if r.get("id") and r.get("country")}
+
+
 def main():
     settings = load_settings()
     base = stats_dir(settings)
@@ -349,8 +358,9 @@ def main():
     exports = meta_rows(base)
     rows = merge(exports, instagram_api_rows(base, tz) + facebook_api_rows(base, tz, exports)) + tiktok_rows(base) + threads_rows(base, tz) + youtube_rows(base, tz)
     countries.configure(settings.get("COUNTRY_KEYWORDS"))
+    overrides = country_overrides(base)
     for r in rows:
-        r["country"] = countries.country_of(r.get("_text") or r.get("caption"))
+        r["country"] = overrides.get(r["id"]) or countries.country_of(r.get("_text") or r.get("caption"))
     rows.sort(key=lambda r: r["date"])
     write_csv(base / "dashboard_data.csv", [{k: clean(v) for k, v in r.items()} for r in rows], COLUMNS)
     fol = followers_history(base)

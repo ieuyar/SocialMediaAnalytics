@@ -18,7 +18,8 @@ PLACES = {
                    "museumplein jordaan rijksmuseum noordoostpolder flevoland zeeland friesland diemen "
                    "prinsengracht keizersgracht herengracht spiegelgracht bloemgracht reguliersgracht leidsegracht "
                    "brouwersgracht egelantiersgracht westerkerk damrak magere brug vondelpark rembrandtplein "
-                   "zuiderkerk oudekerk begijnhof amstel",
+                   "zuiderkerk oudekerk begijnhof amstel red light district wallen lomanstraat hetbruggetje "
+                   "almere zaandam zaanstad amstelveen haarlemmermeer muiderslot naarden",
     "Belgium": "belgium belgie belgique belgian brussels bruxelles brussel bruges brugge ghent gent antwerp antwerpen "
                "leuven dinant",
     "Germany": "germany deutschland german cologne koln berlin munich munchen hamburg frankfurt dresden heidelberg "
@@ -32,7 +33,7 @@ PLACES = {
     "Austria": "austria osterreich austrian vienna wien salzburg hallstatt innsbruck",
     "Italy": "italy italia italian rome roma venice venezia florence firenze milan milano tuscany toscana "
              "amalfi positano dolomites dolomiti cinque terre como naples napoli sicily sicilia pisa verona",
-    "Spain": "spain espana spanish madrid barcelona seville sevilla valencia granada ibiza eivissa mallorca "
+    "Spain": "spain espana spanish madrid barcelona seville sevilla valencia granada ibiza eivissa formentera mallorca "
              "majorca tenerife canary malaga andalusia",
     "Portugal": "portugal portuguese lisbon lisboa porto sintra madeira algarve azores",
     "United Kingdom": "uk united kingdom england english britain british london scotland scottish edinburgh "
@@ -51,6 +52,7 @@ PLACES = {
     "Greece": "greece hellas greek athens santorini mykonos crete meteora",
     "Turkey": "turkey turkiye turkish kefken istanbul bosphorus bogazici kizkulesi galata cappadocia kapadokya "
               "antalya izmir ankara bodrum pamukkale fethiye kas trabzon",
+    "Georgia": "tbilisi batumi kazbegi",
     "Russia": "russia rossiya russian kazan kul sharif moscow saint petersburg saintpetersburg st petersburg",
     "United States": "usa united states america american new york nyc manhattan brooklyn los angeles "
                      "san francisco chicago miami las vegas california hawaii",
@@ -70,7 +72,7 @@ WORD_ONLY = {"uk", "usa", "uae", "kas", "bath", "nice", "split", "fes", "bern", 
 def _norm(text):
     # Letters lose their accents (Köln -> koln); everything else (dashes, emoji, apostrophes) becomes a space,
     # so "Paradise—Netherlands" stays two words.
-    text = "".join(c if unicodedata.category(c)[0] in "LNM" or c in "#_" else " " for c in text or "")
+    text = "".join(c if unicodedata.category(c)[0] in "LNM" or c in "#@_" else " " for c in text or "")
     return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
 
 
@@ -80,7 +82,7 @@ FLAGS = {"NL": "Netherlands", "BE": "Belgium", "DE": "Germany", "FR": "France", 
          "GB": "United Kingdom", "IE": "Ireland", "DK": "Denmark", "SE": "Sweden", "NO": "Norway",
          "FI": "Finland", "IS": "Iceland", "PL": "Poland", "CZ": "Czechia", "HU": "Hungary", "SI": "Slovenia",
          "HR": "Croatia", "GR": "Greece", "TR": "Turkey", "RU": "Russia", "US": "United States", "CA": "Canada",
-         "JP": "Japan", "AE": "United Arab Emirates", "MA": "Morocco", "EG": "Egypt", "TH": "Thailand",
+         "JP": "Japan", "GE": "Georgia", "AE": "United Arab Emirates", "MA": "Morocco", "EG": "Egypt", "TH": "Thailand",
          "ID": "Indonesia"}
 
 
@@ -102,7 +104,7 @@ def _build(extra=None):
     return sorted(set(phrases), key=lambda x: -len(x[0]))
 
 
-MULTI = ["the hague", "den haag", "zaanse schans", "black forest", "mont saint michel", "cote d azur",
+MULTI = ["red light district", "the hague", "den haag", "zaanse schans", "black forest", "mont saint michel", "cote d azur",
          "cinque terre", "canary", "united kingdom", "big ben", "cliffs of moher", "czech republic",
          "cesky krumlov", "magere brug", "kul sharif", "saint petersburg", "st petersburg", "united states", "new york", "los angeles",
          "san francisco", "las vegas", "mount fuji", "abu dhabi", "chiang mai"]
@@ -148,16 +150,17 @@ def country_of(text):
             hit(country, -1)
 
     # Hashtags first: #amsterdamcity counts for Amsterdam, #netherla for the Netherlands.
-    for m in re.finditer(r"#(\w+)", t):
+    for m in re.finditer(r"[#@](\w+)", t):
         tag = m.group(1).replace("_", "")
         for phrase, country in _PHRASES:
             flat = phrase.replace(" ", "")
             if tag == flat or (phrase not in WORD_ONLY and len(flat) >= 5 and tag.startswith(flat)) \
+                    or (phrase not in WORD_ONLY and len(flat) >= 7 and flat in tag) \
                     or (len(tag) >= 6 and flat.startswith(tag) and len(flat) >= 8 and phrase not in WORD_ONLY):
                 hit(country, m.start())
                 break
     # Plain words in the caption, with the hashtags taken out so they aren't counted twice.
-    plain = " " + re.sub(r"#\w+", " ", re.sub(r"[^\w#]+", " ", t)) + " "
+    plain = " " + re.sub(r"[#@]\w+", " ", re.sub(r"[^\w#@]+", " ", t)) + " "
     for phrase, country in _PHRASES:
         i = plain.find(" " + phrase + " ")
         while i != -1:
