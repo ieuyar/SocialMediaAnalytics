@@ -18,7 +18,7 @@ flowchart LR
     IG[Instagram] --> M[meta/instagram.py]
     FB[Facebook Page] --> F[meta/facebook.py]
     IG & FB --> FO[meta/followers.py]
-    TT[TikTok] --> T[tiktok/sync.py]
+    TT[TikTok] --> T[tiktok/sync.py<br/>tiktok/business.py]
     TH[Threads] --> TS[threads/sync.py]
     YT[YouTube] --> Y[youtube/sync.py]
     M & F & FO & T & TS & Y --> D[(STATS_DIR<br/>per-platform CSVs)]
@@ -35,7 +35,8 @@ flowchart LR
 | `meta/instagram.py` | Every Instagram post, reel and story with views, reach, likes, comments, shares, saves, follows |
 | `meta/facebook.py` | Facebook Page: every post and reel with views, viewers, reactions, comments, shares, clicks, watch time, earnings |
 | `meta/followers.py` | Daily follower history for Instagram and the Facebook Page |
-| `tiktok/sync.py` | Every TikTok video with lifetime views, likes, comments and shares, plus a follower snapshot |
+| `tiktok/sync.py` | Every TikTok video with lifetime views, likes, comments and shares, plus a follower snapshot (personal API) |
+| `tiktok/business.py` | Optional: the same plus reach, saves and watch time per video (TikTok API for Business) |
 | `threads/sync.py` | Threads: followers, every post with views, likes, replies, reposts, quotes, shares, and daily profile views |
 | `youtube/sync.py` | YouTube: subscribers, every video and Short with views, likes, comments, shares, watch time, subscribers gained, earnings, and daily subscriber history |
 | `build_dashboard_data.py` | Merges all platforms into `dashboard_data.csv` and `followers_history.csv` |
@@ -74,10 +75,36 @@ The dashboard opens with fictional sample data for all five platforms, so you ca
 
 ### TikTok
 
+TikTok has two APIs, and you can use either or both:
+
+| | Personal (`tiktok/sync.py`) | Business (`tiktok/business.py`) |
+|---|---|---|
+| Views, likes, comments, shares, followers | Yes | Yes |
+| Reach (unique viewers) | No: views stand in for it | Yes |
+| Saves (favorites) | No | Yes |
+| Watch time, average watch time, completion rate | No | Yes |
+| Works with | Any TikTok account | A TikTok Business account |
+| Developer account | TikTok for Developers, anyone | TikTok API for Business: a company with an email and website on its own domain; profile and app review take a few business days |
+
+Start with the personal one if you're not sure; you can add the business one later and the dashboard combines them per video.
+
+#### Personal: TikTok for Developers
+
 1. [TikTok for Developers](https://developers.tiktok.com/): create an app, add **Login Kit**, and add the scopes `user.info.basic`, `user.info.stats` and `video.list`.
 2. Under Login Kit, register your redirect address. Put the same address in `settings.env` as `TIKTOK_REDIRECT_URI`, character for character.
 3. In **Sandbox**, add your own TikTok account under **Target users**, and copy the **Client key** and **Client secret** into `settings.env`.
 4. Run `python3 tiktok/sync.py login`. Your browser opens TikTok; approve, and TikTok sends you to your redirect address with `?code=...` in the address bar. Copy that **whole address** and paste it into Terminal. The login renews itself.
+
+#### Business: TikTok API for Business
+
+1. Switch your TikTok profile to a **Business account** if it isn't one (TikTok app: Settings, Account, Switch to Business Account).
+2. At [business-api.tiktok.com](https://business-api.tiktok.com/), create a TikTok for Business account with an email on your own domain, then **Register as a developer** (user type: Direct Advertiser) with your company website. TikTok reviews the profile, usually within three business days.
+3. Fill in the **Accounts API access application** if TikTok asks for it: you read your own account's organic data, read-only.
+4. **Create an app**: any name, a read-only description, your website as the advertiser redirect URL, and under **TikTok accounts** only **Account user** (basic info and insights) and **Get account media**. Nothing for posting, comments or ads. Submit it for review.
+5. Once approved, on the app's page set the **TikTok account holder redirect URL** (your website is fine), then copy the **App ID**, **Secret** and the **TikTok account holder authorization URL** into `settings.env` as `TIKTOK_BIZ_APP_ID`, `TIKTOK_BIZ_SECRET` and `TIKTOK_BIZ_AUTH_URL`.
+6. Run `python3 tiktok/business.py login`, approve as your TikTok Business account, and paste the address TikTok sends you to. Then `python3 tiktok/business.py`.
+
+The access token lasts a day and the refresh token a year; the daily run renews both, so you only log in again if the Mac doesn't run the sync for a year.
 
 ### Instagram and Facebook (Meta)
 
@@ -122,7 +149,8 @@ Shorts are told apart by date and length (since September 2020; up to 60 seconds
 ./run_sync.sh                     # every connected platform, then dashboard_data.csv
 python3 meta/instagram.py         # just Instagram (add --full to refresh every post)
 python3 meta/facebook.py          # just the Facebook Page (add --full to refresh every post)
-python3 tiktok/sync.py            # just TikTok
+python3 tiktok/sync.py            # just TikTok (personal API)
+python3 tiktok/business.py        # just TikTok (business API, if set up)
 python3 threads/sync.py           # just Threads (add --full to refresh every post)
 python3 youtube/sync.py           # just YouTube
 python3 meta/followers.py         # follower history for Instagram and Facebook
@@ -187,6 +215,7 @@ Nothing to install and nothing leaves your computer: the server is the Python st
 | File | Contents |
 |---|---|
 | `TikTok/tiktok_videos.csv` | Every public video with its current lifetime stats |
+| `TikTok/tiktok_business_videos.csv` | With the business API: every video with reach, saves and watch time |
 | `TikTok/tiktok_profile_history.csv` | One row per sync: followers, following, total likes, video count |
 | `TikTok/history/videos_YYYY-MM-DD.csv` | Dated copy of each sync, to track how videos grow |
 | `Instagram/API/instagram_posts.csv` | Every post and reel with its latest insights |
@@ -222,8 +251,8 @@ Nothing to install and nothing leaves your computer: the server is the Python st
 - Reels and videos are one format, `Reel`, on every platform except long YouTube videos (`Video`). YouTube Shorts are told apart by date and length, since the API has no Shorts flag.
 - Engagement-rate base (`er_base`): the larger of reach and views for Instagram and Facebook; views for TikTok, Threads and YouTube.
 - Facebook Reel views include replays (`fb_reels_total_plays`), matching what Meta shows in the app.
-- TikTok's API has no reach, saves or per-video follows, and YouTube and Threads have no reach either; reach is set to views there so totals aren't misleadingly low.
-- Some numbers only exist inside the apps (TikTok saves, for one) and some platforms don't offer affordable API access at all (X charges per call; Reddit closed new API access in 2026), so they aren't included.
+- TikTok's personal API has no reach or saves; with the business API both are real. Neither has follows per video. YouTube and Threads have no reach either. Where reach is missing it's set to views, so totals aren't misleadingly low.
+- Some platforms don't offer affordable API access at all (X charges per call; Reddit closed new API access in 2026), so they aren't included.
 
 ## License
 

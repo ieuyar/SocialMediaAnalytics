@@ -278,6 +278,11 @@ dash.onData(() => {
   });
   document.querySelectorAll('[data-only]').forEach((el) => { el.hidden = !el.dataset.only.split(',').includes(tab); });
   document.querySelectorAll('[data-hide]').forEach((el) => { el.hidden = el.dataset.hide.split(',').includes(tab); });
+  // TikTok has saves only through the business API: show the card when there are any.
+  if (tab === 'TikTok') {
+    const k = dash.data('kpi');
+    document.getElementById('kpi-saves').hidden = !(k.status === 'ok' && k.data[0].saves > 0);
+  }
   if (pl.status === 'ok' && pl.data.length) {
     const names = pl.data.length > 1 ? pl.data.slice(0, -1).join(', ') + ' & ' + pl.data[pl.data.length - 1] : pl.data[0];
     const title = (tab || names) + ' performance';

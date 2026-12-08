@@ -11,7 +11,9 @@ PY="${PYTHON:-$(cat .python-path 2>/dev/null || command -v python3)}"
   echo "=== $(date '+%Y-%m-%d %H:%M:%S') ==="
   ok=1
   # One block per platform.
-  "$PY" tiktok/sync.py || ok=0
+  # TikTok: the personal login (tiktok/sync.py), the business one (tiktok/business.py), or both
+  if [ -f .tokens/tiktok.json ]; then "$PY" tiktok/sync.py || ok=0; fi
+  if [ -f .tokens/tiktok_business.json ]; then "$PY" tiktok/business.py || ok=0; fi
   # Instagram: recent posts daily, every post on Sundays. Skipped until meta/login.py has been run.
   if [ -f .tokens/meta.json ]; then
     if [ "$(date +%u)" -eq 7 ]; then "$PY" meta/instagram.py --full || ok=0; else "$PY" meta/instagram.py || ok=0; fi

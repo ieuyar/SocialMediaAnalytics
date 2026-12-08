@@ -7,6 +7,7 @@ Reads from STATS_DIR:
     Facebook/API/facebook_posts.csv                  written by meta/facebook.py
     Facebook/Posts/*.csv                             Meta Business Suite exports
     TikTok/tiktok_videos.csv                         written by tiktok/sync.py
+    TikTok/tiktok_business_videos.csv                written by tiktok/business.py (optional)
     Threads/threads_posts.csv                        written by threads/sync.py
     YouTube/youtube_videos.csv                       written by youtube/sync.py
 Writes:
@@ -106,23 +107,38 @@ def meta_rows(base):
 
 
 def tiktok_rows(base):
-    f = base / "TikTok" / "tiktok_videos.csv"
-    if not f.exists():
-        print("No TikTok/tiktok_videos.csv yet (run tiktok/sync.py first). Skipping TikTok.")
+    """TikTok videos. tiktok/sync.py gives views, likes, comments and shares; tiktok/business.py, when set up,
+    adds reach, saves and watch time. With both, each video gets the larger value of each metric."""
+    def read(name):
+        f = base / "TikTok" / name
+        if not f.exists():
+            return {}
+        with open(f, encoding="utf-8", newline="") as fh:
+            return {d["video_id"]: d for d in csv.DictReader(fh) if d.get("video_id")}
+
+    personal, business = read("tiktok_videos.csv"), read("tiktok_business_videos.csv")
+    if not personal and not business:
+        print("No TikTok data yet (run tiktok/sync.py or tiktok/business.py first). Skipping TikTok.")
         return []
     out = []
-    with open(f, encoding="utf-8", newline="") as fh:
-        for d in csv.DictReader(fh):
-            out.append({
-                "id": "TT" + d["video_id"], "platform": "TikTok", "content": "Post", "format": "Reel",
-                "date": d["date"], "year": d["year"], "month": d["month"], "weekday": d["weekday"], "hour": d["hour"],
-                # TikTok's API has no reach; views stand in for it, so reach totals and charts include TikTok
-                "views": num(d["views"]), "reach": num(d["views"]), "likes": num(d["likes"]), "comments": num(d["comments"]),
-                "shares": num(d["shares"]), "duration_sec": num(d["duration_sec"]),
-                # Engagement rate per view, like Threads and YouTube. (Per follower gave viral videos rates in the thousands of %.)
-                "er_base": num(d["views"]) or None,
-                "caption": (d.get("caption") or "")[:100], "link": d.get("link") or "",
-            })
+    for vid in sorted(set(personal) | set(business)):
+        p, b = personal.get(vid, {}), business.get(vid, {})
+        d = b or p
+        best = lambda k: max([v for v in (num(p.get(k)), num(b.get(k))) if v is not None], default=None)  # noqa: E731
+        views = best("views")
+        reach = num(b.get("reach")) or None
+        out.append({
+            "id": "TT" + vid, "platform": "TikTok", "content": "Post", "format": "Reel",
+            "date": d["date"], "year": d["year"], "month": d["month"], "weekday": d["weekday"], "hour": d["hour"],
+            # Without the business API TikTok has no reach, so views stand in for it
+            "views": views, "reach": reach if reach is not None else views,
+            "likes": best("likes"), "comments": best("comments"), "shares": best("shares"),
+            "saves": num(b.get("saves")), "watch_hours": num(b.get("watch_hours")),
+            "duration_sec": best("duration_sec"),
+            # Engagement rate per view, like Threads and YouTube
+            "er_base": views or None,
+            "caption": (p.get("caption") or b.get("caption") or "")[:100], "link": p.get("link") or b.get("link") or "",
+        })
     return out
 
 
