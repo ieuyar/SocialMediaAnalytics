@@ -45,6 +45,13 @@ fetch('data/info.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : {})
   const title = (who ? who + ' ' : '') + 'Social Media Analytics';
   document.getElementById('title').textContent = title;
   document.title = title;
+  // Your own platform icons, if you added any to dashboard/icons/: they replace the colored dots.
+  for (const [platform, src] of Object.entries(SV.info.icons || {})) {
+    const dot = document.querySelector(`#tabs .sv-tab[data-tab="${SV.ORDER.find((p) => p.toLowerCase() === platform)}"] .sv-dot`);
+    if (!dot) continue;
+    const img = new Image(); img.src = src; img.alt = ''; img.className = 'sv-icon';
+    dot.replaceWith(img);
+  }
 });
 
 // ---------- Calculations ----------

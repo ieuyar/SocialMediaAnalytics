@@ -30,6 +30,22 @@ STATIC = {
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/vendor/d3.min.js": ("vendor/d3.min.js", "text/javascript; charset=utf-8"),
 }
+ICONS = HERE / "icons"
+ICON_TYPES = {".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp"}
+PLATFORMS = ["instagram", "facebook", "tiktok", "threads", "youtube"]
+
+
+def find_icons():
+    """Optional platform icons you add yourself: dashboard/icons/instagram.svg (or .png, .webp), and so on."""
+    found = {}
+    for p in PLATFORMS:
+        for ext in ICON_TYPES:
+            if (ICONS / (p + ext)).is_file():
+                found[p + ext] = p
+                break
+    return found
+
+
 DATA = {
     "/data/dashboard_data.csv": "dashboard_data.csv",
     "/data/followers_history.csv": "followers_history.csv",
@@ -41,6 +57,9 @@ DEMO_BANNER = ('<div class="sv-demo">Sample data: every number and caption here 
 
 
 def make_handler(data_dir, demo_data=None, info=None):
+    icons = find_icons()
+    info = dict(info or {}, icons={p: "icons/" + f for f, p in icons.items()})
+
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             path = self.path.split("?", 1)[0].split("#", 1)[0]
@@ -54,6 +73,11 @@ def make_handler(data_dir, demo_data=None, info=None):
                 if demo_data:
                     return self.send_bytes(demo_data[DATA[path]], "text/csv; charset=utf-8")
                 return self.send_file(data_dir / DATA[path], "text/csv; charset=utf-8")
+            if path.startswith("/icons/"):
+                name = path[len("/icons/"):]
+                if name in icons:
+                    return self.send_file(ICONS / name, ICON_TYPES[Path(name).suffix.lower()])
+                return self.send_error(404)
             if path == "/data/info.json":
                 return self.send_bytes(json.dumps(info).encode("utf-8"), "application/json")
             if path == "/favicon.ico":

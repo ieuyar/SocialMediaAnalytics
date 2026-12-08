@@ -80,6 +80,9 @@ body { margin: 0; background: var(--color-bg); }
 .sv-table .nowrap { white-space: nowrap; }
 .sv-tabs { display: flex; gap: var(--cds-gap-xs); border-bottom: 1px solid var(--color-border-line); overflow-x: auto; }
 .sv-tab { font: inherit; font-size: var(--cds-font-size-body); background: none; border: 0; border-bottom: 2px solid transparent; color: var(--color-fg-muted); padding: var(--cds-pad-sm) var(--cds-pad-md); cursor: pointer; white-space: nowrap; margin-bottom: -1px; }
+.sv-tab { display: inline-flex; align-items: center; gap: 7px; }
+.sv-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dot); flex: none; }
+.sv-icon { width: 16px; height: 16px; object-fit: contain; flex: none; }
 .sv-tab:hover { color: var(--color-fg); }
 .sv-tab.active { color: var(--color-fg); border-bottom-color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
 .sv-fgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--cds-gap-lg); min-height: 160px; }
@@ -121,11 +124,11 @@ details.sv-card[open] > summary { margin-bottom: var(--cds-gap-xs); }
 
   <nav class="sv-tabs" id="tabs" role="tablist" aria-label="Platform">
     <button type="button" class="sv-tab" role="tab" data-tab="">Overview</button>
-    <button type="button" class="sv-tab" role="tab" data-tab="Instagram">Instagram</button>
-    <button type="button" class="sv-tab" role="tab" data-tab="Facebook">Facebook</button>
-    <button type="button" class="sv-tab" role="tab" data-tab="TikTok">TikTok</button>
-    <button type="button" class="sv-tab" role="tab" data-tab="Threads">Threads</button>
-    <button type="button" class="sv-tab" role="tab" data-tab="YouTube">YouTube</button>
+    <button type="button" class="sv-tab" role="tab" data-tab="Instagram"><span class="sv-dot" style="--dot: #C13584"></span>Instagram</button>
+    <button type="button" class="sv-tab" role="tab" data-tab="Facebook"><span class="sv-dot" style="--dot: #1877F2"></span>Facebook</button>
+    <button type="button" class="sv-tab" role="tab" data-tab="TikTok"><span class="sv-dot" style="--dot: #1FB8B8"></span>TikTok</button>
+    <button type="button" class="sv-tab" role="tab" data-tab="Threads"><span class="sv-dot" style="--dot: var(--color-fg)"></span>Threads</button>
+    <button type="button" class="sv-tab" role="tab" data-tab="YouTube"><span class="sv-dot" style="--dot: #FF0000"></span>YouTube</button>
   </nav>
 
   <div class="sv-filters" id="filters">
