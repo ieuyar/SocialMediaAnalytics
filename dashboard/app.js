@@ -49,7 +49,7 @@ fetch('data/info.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : {})
   for (const [platform, src] of Object.entries(SV.info.icons || {})) {
     const dot = document.querySelector(`#tabs .sv-tab[data-tab="${SV.ORDER.find((p) => p.toLowerCase() === platform)}"] .sv-dot`);
     if (!dot) continue;
-    const img = new Image(); img.src = src; img.alt = ''; img.className = 'sv-icon';
+    const img = new Image(); img.src = src; img.alt = ''; img.className = 'sv-icon'; img.dataset.platform = platform;
     dot.replaceWith(img);
   }
 });

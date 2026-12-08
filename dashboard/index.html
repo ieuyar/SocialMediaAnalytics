@@ -83,6 +83,8 @@ body { margin: 0; background: var(--color-bg); }
 .sv-tab { display: inline-flex; align-items: center; gap: 7px; }
 .sv-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dot); flex: none; }
 .sv-icon { width: 16px; height: 16px; object-fit: contain; flex: none; }
+/* Threads' and TikTok's icons are black: show them light on a dark background. */
+@media (prefers-color-scheme: dark) { .sv-icon[data-platform="threads"], .sv-icon[data-platform="tiktok"] { filter: invert(1); } }
 .sv-tab:hover { color: var(--color-fg); }
 .sv-tab.active { color: var(--color-fg); border-bottom-color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
 .sv-fgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--cds-gap-lg); min-height: 160px; }
