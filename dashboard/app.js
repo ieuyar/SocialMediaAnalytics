@@ -41,10 +41,7 @@ window.SV = {
 SV.info = {};
 fetch('data/info.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : {}).catch(() => ({})).then((info) => {
   SV.info = info || {};
-  const who = [SV.info.name, SV.info.handle ? '@' + SV.info.handle : ''].filter(Boolean).join(' - ');
-  const title = (who ? who + ' ' : '') + 'Social Media Analytics';
-  document.getElementById('title').textContent = title;
-  document.title = title;
+  SV.setTitle();
   // Your own platform icons, if you added any to dashboard/icons/: they replace the colored dots.
   for (const [platform, src] of Object.entries(SV.info.icons || {})) {
     const dot = document.querySelector(`#tabs .sv-tab[data-tab="${SV.ORDER.find((p) => p.toLowerCase() === platform)}"] .sv-dot`);
@@ -53,6 +50,14 @@ fetch('data/info.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : {})
     dot.replaceWith(img);
   }
 });
+
+// "Etem Visuals - @ieuyar Instagram Analytics" on a platform tab, "... Social Media Analytics" on Overview.
+SV.setTitle = () => {
+  const who = [SV.info.name, SV.info.handle ? '@' + SV.info.handle : ''].filter(Boolean).join(' - ');
+  const title = (who ? who + ' ' : '') + (dash.params().platform || 'Social Media') + ' Analytics';
+  document.getElementById('title').textContent = title;
+  document.title = title;
+};
 
 // ---------- Calculations ----------
 
@@ -310,6 +315,7 @@ dash.onData(() => {
   const sort = p.sort || 'views';
   document.querySelectorAll('#top th[data-sort]').forEach((th) => { th.classList.toggle('sorted', th.dataset.sort === sort); th.setAttribute('aria-sort', th.dataset.sort === sort ? 'descending' : 'none'); });
 
+  SV.setTitle();
   // Tabs: only platforms that have data; each tab is the Platform filter.
   const tab = p.platform || '';
   const pl = dash.data('platforms');
