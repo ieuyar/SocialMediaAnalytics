@@ -189,6 +189,15 @@ python3 dashboard/serve.py --lan    # also open it on your phone, on the same Wi
 python3 dashboard/serve.py --demo   # made-up sample data: try it before connecting anything
 ```
 
+`serve.py` runs while its Terminal window is open. To keep the dashboard running in the background instead, starting at login and coming back if it stops:
+
+```sh
+./dashboard/service.sh install          # http://localhost:8000; add a port (8080) or --lan if you like
+./dashboard/service.sh status
+./dashboard/service.sh restart          # after a git pull that changed serve.py
+./dashboard/service.sh remove
+```
+
 A local page that reads `dashboard_data.csv` and `followers_history.csv` straight from your `STATS_DIR`: an Overview and a tab per platform, filters by format, year, month, country and caption, headline numbers with a summary of the current selection, follower history per platform, views and engagement over time, views by country, best day and hour to post, Facebook monetization, a sortable Top 50, and every post in a sortable table you can download as CSV. Long sections fold away. Reload it after a sync to see the new numbers. Filters are kept in the address bar, so a view can be bookmarked. The title comes from `DASHBOARD_NAME` and `DASHBOARD_HANDLE` in `settings.env`: "Your Name - @handle Social Media Analytics".
 
 Nothing to install and nothing leaves your computer: the server is the Python standard library, [d3](https://d3js.org) is bundled in `dashboard/vendor/`, and only the dashboard's own files and those two CSVs are served. With `--lan`, anyone on your network can open it while it runs.
