@@ -66,5 +66,5 @@ EOF
     [ -f logs/dashboard.log ] && { echo "--- logs/dashboard.log"; tail -n 8 logs/dashboard.log; }
     ;;
   *)
-    sed -n '2,8p' "$0"; exit 1 ;;
+    sed -n '2,7p' "$0"; exit 1 ;;
 esac
