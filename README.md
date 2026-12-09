@@ -210,7 +210,7 @@ Nothing to install and nothing leaves your computer: the server is the Python st
 | `country` | The country the post is about, guessed from its caption (empty when it names no place) |
 | `caption`, `link` | First 100 characters of the caption, and the post's link |
 
-`followers_history.csv` has followers per platform per day. Point Power BI, Looker Studio, Qlik or Excel at these two files; with `STATS_DIR` in a synced folder the dashboard updates itself after each morning run.
+`followers_history.csv` has followers per platform per day. To add history from before the syncs, such as counts from old screenshots, put them in `followers_manual.csv` in `STATS_DIR` (columns `date,platform,followers,note`); synced counts win on the same day. Point Power BI, Looker Studio, Qlik or Excel at these two files; with `STATS_DIR` in a synced folder the dashboard updates itself after each morning run.
 
 ## What gets written (in `STATS_DIR`)
 

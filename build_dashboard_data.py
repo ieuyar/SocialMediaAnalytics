@@ -318,8 +318,16 @@ DAILY_FOLLOWER_SOURCES = [("Instagram", "Instagram/API/instagram_followers_daily
 
 
 def followers_history(base):
-    """One row per platform per day. Backfilled daily history first; the syncs' own snapshots win on the same day."""
+    """One row per platform per day. Your own records first (followers_manual.csv), then backfilled daily
+    history; the syncs' own snapshots win on the same day."""
     by_day = {}
+    manual = base / "followers_manual.csv"  # date,platform,followers[,note]: e.g. counts read from old screenshots
+    if manual.exists():
+        with open(manual, encoding="utf-8", newline="") as fh:
+            for r in csv.DictReader(fh):
+                n = num(r.get("followers"))
+                if n is not None and r.get("date") and r.get("platform"):
+                    by_day[(r["platform"], r["date"][:10])] = {"date": r["date"][:10], "platform": r["platform"], "followers": int(n)}
     for platform, rel in DAILY_FOLLOWER_SOURCES:
         f = base / rel
         if f.exists():
