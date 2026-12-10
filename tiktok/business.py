@@ -79,6 +79,10 @@ def save_tokens(data):
 
 def login(s):
     require(s, "TIKTOK_BIZ_APP_ID", "TIKTOK_BIZ_SECRET", "TIKTOK_BIZ_AUTH_URL")
+    if "business-api.tiktok.com/portal/auth" in s["TIKTOK_BIZ_AUTH_URL"]:
+        sys.exit("TIKTOK_BIZ_AUTH_URL is your app's advertiser authorization URL (business-api.tiktok.com/portal/auth),\n"
+                 "which is for ad accounts. Use the \"TikTok account holder authorization URL\" from the same app page\n"
+                 "instead: it starts with https://www.tiktok.com/.")
     auth = urllib.parse.urlparse(s["TIKTOK_BIZ_AUTH_URL"])
     query = dict(urllib.parse.parse_qsl(auth.query))
     redirect = s.get("TIKTOK_BIZ_REDIRECT_URI") or query.get("redirect_uri")
@@ -90,7 +94,7 @@ def login(s):
     url = auth._replace(query=urllib.parse.urlencode(query)).geturl()
     print("\n1. Your browser will open TikTok. Log in as your TikTok Business account and allow access.")
     print("2. TikTok then sends you to %s with a code in the address bar." % redirect)
-    print("3. Copy that FULL address and paste it below.\n")
+    print("3. Copy that FULL address and paste it below right away (the code expires within minutes).\n")
     print("If the browser doesn't open, visit:\n%s\n" % url)
     webbrowser.open(url)
     pasted = input("Paste the full address here: ").strip()

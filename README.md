@@ -102,7 +102,7 @@ Start with the personal one if you're not sure; you can add the business one lat
 2. At [business-api.tiktok.com](https://business-api.tiktok.com/), create a TikTok for Business account with an email on your own domain, then **Register as a developer** (user type: Direct Advertiser) with your company website. TikTok reviews the profile, usually within three business days.
 3. Fill in the **Accounts API access application** if TikTok asks for it: you read your own account's organic data, read-only.
 4. **Create an app**: any name, a read-only description, your website as the advertiser redirect URL, and under **TikTok accounts** only **Account user** (basic info and insights) and **Get account media**. Nothing for posting, comments or ads. Submit it for review.
-5. Once approved, on the app's page set the **TikTok account holder redirect URL** (your website is fine), then copy the **App ID**, **Secret** and the **TikTok account holder authorization URL** into `settings.env` as `TIKTOK_BIZ_APP_ID`, `TIKTOK_BIZ_SECRET` and `TIKTOK_BIZ_AUTH_URL`.
+5. Once approved, on the app's page set the **TikTok account holder redirect URL** (your website is fine), then copy the **App ID**, **Secret** and the **TikTok account holder authorization URL** (it starts with `https://www.tiktok.com/`; the advertiser authorization URL on the same page won't work) into `settings.env` as `TIKTOK_BIZ_APP_ID`, `TIKTOK_BIZ_SECRET` and `TIKTOK_BIZ_AUTH_URL`.
 6. Run `python3 tiktok/business.py login`, approve as your TikTok Business account, and paste the address TikTok sends you to. Then `python3 tiktok/business.py`.
 
 The access token lasts a day and the refresh token a year; the daily run renews both, so you only log in again if the Mac doesn't run the sync for a year.
