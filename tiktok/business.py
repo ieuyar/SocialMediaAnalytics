@@ -36,14 +36,20 @@ PROFILE_FIELDS = ["username", "display_name", "followers_count"]
 VIDEO_FIELDS = ["item_id", "create_time", "caption", "share_url", "video_duration",
                 "video_views", "reach", "likes", "comments", "shares", "favorites",
                 "total_time_watched", "average_time_watched", "full_video_watched_rate"]
+# Asked for too; if TikTok doesn't accept them, the sync carries on without them.
+EXTRA_VIDEO_FIELDS = ["new_followers", "profile_views"]
 
 VIDEO_COLUMNS = ["video_id", "published_at", "date", "year", "month", "weekday", "hour", "duration_sec",
-                 "views", "reach", "likes", "comments", "shares", "saves",
+                 "views", "reach", "likes", "comments", "shares", "saves", "follows", "profile_visits",
                  "watch_hours", "avg_watch_sec", "completion_rate", "caption", "link"]
 PROFILE_COLUMNS = personal.PROFILE_COLUMNS
 
 
-def call(method, path, token=None, params=None, data=None):
+class ApiError(Exception):
+    pass
+
+
+def call(method, path, token=None, params=None, data=None, soft=False):
     url = API + path
     if params:
         url += "?" + urllib.parse.urlencode({k: json.dumps(v, separators=(",", ":")) if isinstance(v, list) else v for k, v in params.items()})
@@ -53,6 +59,8 @@ def call(method, path, token=None, params=None, data=None):
         msg = "TikTok Business API %s failed: %s (code %s)" % (path, resp.get("message"), resp.get("code"))
         if resp.get("code") in (40100, 40104, 40105, 40001):  # token problems
             msg += "\nLog in again: python3 tiktok/business.py login"
+        if soft:
+            raise ApiError(msg)
         sys.exit(msg)
     return resp.get("data") or {}
 
@@ -132,12 +140,20 @@ def access_token(s):
 # ---------- Data ----------
 
 def fetch_videos(tok):
+    try:
+        return fetch_video_pages(tok, VIDEO_FIELDS + EXTRA_VIDEO_FIELDS)
+    except ApiError as e:
+        print("TikTok didn't accept %s (%s); continuing without them." % (", ".join(EXTRA_VIDEO_FIELDS), e))
+        return fetch_video_pages(tok, VIDEO_FIELDS)
+
+
+def fetch_video_pages(tok, fields):
     videos, cursor = [], None
     while True:
-        params = {"business_id": tok["open_id"], "fields": VIDEO_FIELDS, "max_count": 20}
+        params = {"business_id": tok["open_id"], "fields": fields, "max_count": 20}
         if cursor:
             params["cursor"] = cursor
-        data = call("GET", "business/video/list/", tok["access_token"], params)
+        data = call("GET", "business/video/list/", tok["access_token"], params, soft=fields != VIDEO_FIELDS)
         videos += data.get("videos") or []
         if not data.get("has_more") or not data.get("cursor") or data.get("cursor") == cursor:
             return videos
@@ -163,6 +179,7 @@ def to_row(v, tz):
         "duration_sec": num(v.get("video_duration")),
         "views": v.get("video_views"), "reach": v.get("reach"), "likes": v.get("likes"),
         "comments": v.get("comments"), "shares": v.get("shares"), "saves": v.get("favorites"),
+        "follows": v.get("new_followers"), "profile_visits": v.get("profile_views"),
         "watch_hours": round(watched / 3600, 2) if watched is not None else None,
         "avg_watch_sec": num(v.get("average_time_watched")),
         "completion_rate": round(rate, 4) if rate is not None else None,
@@ -188,9 +205,10 @@ def sync(s):
     write_csv(out_dir / "tiktok_business_videos.csv", rows, VIDEO_COLUMNS)
 
     total = lambda k: sum(int(num(r[k]) or 0) for r in rows)  # noqa: E731
-    print("\nDone: %d videos, %s views, %s reached, %s saves, %s followers."
+    has_follows = any(r["follows"] not in (None, "") for r in rows)
+    print("\nDone: %d videos, %s views, %s reached, %s saves, %s follows from videos, %s followers."
           % (len(rows), format(total("views"), ","), format(total("reach"), ","), format(total("saves"), ","),
-             profile.get("followers_count", "?")))
+             format(total("follows"), ",") if has_follows else "no", profile.get("followers_count", "?")))
     print("Saved to %s" % out_dir)
 
 

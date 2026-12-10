@@ -142,6 +142,7 @@ def tiktok_rows(base):
             "likes": best("likes"), "comments": best("comments"), "shares": best("shares"),
             # TikTok has no insights for its oldest videos and returns 0 there: treat that as unknown
             "saves": num(b.get("saves")), "watch_hours": num(b.get("watch_hours")) or None,
+            "follows": num(b.get("follows")), "profile_visits": num(b.get("profile_visits")),
             "duration_sec": best("duration_sec"),
             # Engagement rate per view, like Threads and YouTube
             "er_base": views or None,

@@ -342,7 +342,7 @@ details.sv-card[open] > summary { margin-bottom: var(--cds-gap-xs); }
       <li>Reels and videos count as one format, Reel, on every platform; long YouTube videos are Video.</li>
       <li>Accounts reached on Facebook uses Facebook's "Viewers". Follows on Facebook are net follows.</li>
       <li>Older exports don't include every metric. A missing value counts as zero, so early years can show lower totals for some metrics.</li>
-      <li>TikTok: with the personal API there's no reach or saves, so a video's views count as its accounts reached and saves stay empty. With the business API (tiktok/business.py) reach, saves and watch time are real. Neither has follows per video. Engagement rate uses views as the base.</li>
+      <li>TikTok: with the personal API there's no reach or saves, so a video's views count as its accounts reached and saves stay empty. With the business API (tiktok/business.py) reach, saves, watch time and follows per video are TikTok's own numbers (for the oldest videos TikTok has no reach, so views stand in). Engagement rate uses views as the base.</li>
       <li>Threads: replies count as comments; reposts, quotes and shares count as shares. Threads has no reach, saves or follows per post, so views count as accounts reached.</li>
       <li>YouTube: public videos and Shorts only. Shorts are told apart by date and length (from September 2020; up to 60 seconds, or 3 minutes from 15 October 2024). Subscribers gained show as follows. Views count as accounts reached. Analytics lags 2 to 3 days.</li>
     </ul>
