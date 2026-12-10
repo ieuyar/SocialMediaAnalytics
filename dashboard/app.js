@@ -188,7 +188,9 @@ dash.calc('by_country', {
 
 SV.postRow = (r) => {
   const base = SV.num(r.er_base);
-  return { id: r.id, date: r.date, platform: r.platform, format: r.format, country: r.country || '', caption: r.caption, link: r.link,
+  // Time posted: HH:MM when the data has it, otherwise the hour.
+  const time = r.time || (SV.has(r.hour) ? String(r.hour).padStart(2, '0') + ':00' : '');
+  return { id: r.id, date: r.date, time, platform: r.platform, format: r.format, country: r.country || '', caption: r.caption, link: r.link,
     views: SV.num(r.views), reach: SV.num(r.reach), likes: SV.num(r.likes), comments: SV.num(r.comments), shares: SV.num(r.shares),
     saves: SV.num(r.saves), follows: SV.num(r.follows), eng_rate: base > 0 ? SV.eng(r) / base : 0 };
 };
@@ -200,7 +202,7 @@ dash.calc('all_posts', {
     const sort = p.asort || 'date';
     const text = ['date', 'platform', 'format', 'country'].includes(sort);
     return posts.filter((r) => SV.match(r, p)).map(SV.postRow)
-      .sort((a, b) => text ? (sort === 'date' ? String(b[sort]).localeCompare(String(a[sort])) : String(a[sort] || '~').localeCompare(String(b[sort] || '~')) || String(b.date).localeCompare(String(a.date))) : b[sort] - a[sort]);
+      .sort((a, b) => text ? (sort === 'date' ? (String(b.date) + b.time).localeCompare(String(a.date) + a.time) : String(a[sort] || '~').localeCompare(String(b[sort] || '~')) || String(b.date).localeCompare(String(a.date))) : b[sort] - a[sort]);
   }
 });
 
@@ -209,7 +211,7 @@ dash.calc('top_posts', {
   fn: (posts) => {
     const p = dash.params();
     const sort = p.sort || 'views';
-    return posts.filter((r) => SV.match(r, p)).map(SV.postRow).sort((a, b) => sort === 'date' ? String(b.date).localeCompare(String(a.date)) : b[sort] - a[sort]).slice(0, 50);
+    return posts.filter((r) => SV.match(r, p)).map(SV.postRow).sort((a, b) => sort === 'date' ? (String(b.date) + b.time).localeCompare(String(a.date) + a.time) : b[sort] - a[sort]).slice(0, 50);
   }
 });
 
@@ -633,6 +635,7 @@ const svPostRow = (tb, r) => {
   const n = (v) => d3.format(',')(Math.round(v));
   const tr = tb.insertRow();
   const c1 = tr.insertCell(); c1.className = 'nowrap'; c1.textContent = svDate(r.date);
+  if (r.time) { const t = document.createElement('div'); t.className = 'sv-time'; t.textContent = r.time; c1.appendChild(t); }
   tr.insertCell().textContent = r.platform;
   tr.insertCell().textContent = r.format;
   const ct = tr.insertCell(); ct.className = 'nowrap'; ct.textContent = r.country || '—';
@@ -673,7 +676,7 @@ document.querySelectorAll('#all th[data-asort]').forEach((th) => th.addEventList
 document.getElementById('all-csv').addEventListener('click', () => {
   const d = dash.data('all_posts');
   if (d.status !== 'ok') return;
-  const cols = ['date', 'platform', 'format', 'country', 'caption', 'views', 'reach', 'likes', 'comments', 'shares', 'saves', 'follows', 'eng_rate', 'link'];
+  const cols = ['date', 'time', 'platform', 'format', 'country', 'caption', 'views', 'reach', 'likes', 'comments', 'shares', 'saves', 'follows', 'eng_rate', 'link'];
   const esc = (v) => { const s = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const text = [cols.join(',')].concat(d.data.map((r) => cols.map((c) => esc(c === 'eng_rate' ? Math.round(r[c] * 10000) / 10000 : r[c])).join(','))).join('\n');
   const a = document.createElement('a');

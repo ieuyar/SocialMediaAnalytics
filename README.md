@@ -210,7 +210,7 @@ Nothing to install and nothing leaves your computer: the server is the Python st
 | Column | Meaning |
 |---|---|
 | `id`, `platform`, `content`, `format` | Post id, platform, content type, format (`Reel`, `Photo`, `Carousel`, `Story`, `Text`, `Video`, `Link`, `Other`) |
-| `date`, `year`, `month`, `weekday`, `hour` | When it was posted, in your `TIMEZONE` |
+| `date`, `year`, `month`, `weekday`, `hour`, `time` | When it was posted, in your `TIMEZONE` (`time` as HH:MM) |
 | `views`, `reach` | Views and accounts reached (reach equals views where the platform has no reach metric) |
 | `likes`, `comments`, `shares`, `saves`, `replies` | Engagement counts |
 | `follows`, `profile_visits`, `link_clicks` | Follows and visits the post drove, where the platform reports them |

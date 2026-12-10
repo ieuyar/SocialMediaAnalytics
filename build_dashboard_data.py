@@ -25,7 +25,7 @@ from zoneinfo import ZoneInfo
 import countries
 from common import load_settings, stats_dir, write_csv
 
-COLUMNS = ["id", "platform", "content", "format", "date", "year", "month", "weekday", "hour",
+COLUMNS = ["id", "platform", "content", "format", "date", "year", "month", "weekday", "hour", "time",
            "views", "reach", "likes", "comments", "shares", "saves", "follows", "profile_visits",
            "replies", "link_clicks", "watch_hours", "duration_sec", "er_base", "earnings_usd", "country", "caption", "link"]
 
@@ -94,7 +94,7 @@ def meta_rows(base):
                         "id": ("IG" if platform == "Instagram" else "FB") + d["Post ID"],
                         "platform": platform, "content": content, "format": META_FORMATS.get(ptype, ptype or "Other"),
                         "date": t.strftime("%Y-%m-%d"), "year": t.strftime("%Y"), "month": t.strftime("%m"),
-                        "weekday": t.strftime("%a"), "hour": t.hour, "views": views,
+                        "weekday": t.strftime("%a"), "hour": t.hour, "time": t.strftime("%H:%M"), "views": views,
                         "reach": first(d, "Reach", "Viewers"), "likes": first(d, "Likes", "Reactions"),
                         "comments": first(d, "Comments"), "shares": first(d, "Shares"), "saves": first(d, "Saves"),
                         "follows": first(d, "Follows", "Net follows"), "profile_visits": first(d, "Profile visits"),
@@ -137,6 +137,7 @@ def tiktok_rows(base):
         out.append({
             "id": "TT" + vid, "platform": "TikTok", "content": "Post", "format": "Reel",
             "date": d["date"], "year": d["year"], "month": d["month"], "weekday": d["weekday"], "hour": d["hour"],
+            "time": (d.get("published_at") or "")[11:16],
             # Without the business API TikTok has no reach, so views stand in for it
             "views": views, "reach": reach if reach is not None else views,
             "likes": best("likes"), "comments": best("comments"), "shares": best("shares"),
@@ -173,7 +174,7 @@ def threads_rows(base, tz):
                 "id": "TH" + d["id"], "platform": "Threads", "content": "Post",
                 "format": THREADS_FORMATS.get(d.get("media_type"), "Other"),
                 "date": t.strftime("%Y-%m-%d"), "year": t.strftime("%Y"), "month": t.strftime("%m"),
-                "weekday": t.strftime("%a"), "hour": t.hour, "views": views, "reach": views,  # no reach in the Threads API
+                "weekday": t.strftime("%a"), "hour": t.hour, "time": t.strftime("%H:%M"), "views": views, "reach": views,  # no reach in the Threads API
                 "likes": num(d.get("likes")), "comments": num(d.get("replies")),
                 "shares": sum(v for v in shares if v is not None) if any(v is not None for v in shares) else None,
                 "er_base": views or None, **texts(d.get("text")), "link": d.get("permalink") or "",
@@ -200,7 +201,7 @@ def youtube_rows(base, tz):
                 "id": "YT" + d["video_id"], "platform": "YouTube", "content": "Post",
                 "format": "Reel" if d.get("kind") == "short" else "Video",
                 "date": t.strftime("%Y-%m-%d"), "year": t.strftime("%Y"), "month": t.strftime("%m"),
-                "weekday": t.strftime("%a"), "hour": t.hour, "views": views, "reach": views,  # no reach in YouTube's APIs
+                "weekday": t.strftime("%a"), "hour": t.hour, "time": t.strftime("%H:%M"), "views": views, "reach": views,  # no reach in YouTube's APIs
                 "likes": num(d.get("likes")), "comments": num(d.get("comments")), "shares": num(d.get("shares")),
                 "follows": num(d.get("subs_gained")),
                 "watch_hours": round(minutes / 60, 2) if minutes is not None else None,
@@ -236,7 +237,7 @@ def instagram_api_rows(base, tz):
                 out.append({
                     "id": "IG" + d["id"], "platform": "Instagram", "content": content, "format": fmt,
                     "date": t.strftime("%Y-%m-%d"), "year": t.strftime("%Y"), "month": t.strftime("%m"),
-                    "weekday": t.strftime("%a"), "hour": t.hour, "views": views, "reach": reach,
+                    "weekday": t.strftime("%a"), "hour": t.hour, "time": t.strftime("%H:%M"), "views": views, "reach": reach,
                     "likes": num(d.get("likes")), "comments": num(d.get("comments")), "shares": num(d.get("shares")),
                     "saves": num(d.get("saves")), "follows": num(d.get("follows")),
                     "profile_visits": num(d.get("profile_visits")), "replies": num(d.get("replies")),
@@ -275,7 +276,7 @@ def facebook_api_rows(base, tz, exports):
             out.append({
                 "id": rid, "platform": "Facebook", "content": "Post", "format": FB_API_FORMATS.get(d.get("kind"), "Other"),
                 "date": t.strftime("%Y-%m-%d"), "year": t.strftime("%Y"), "month": t.strftime("%m"),
-                "weekday": t.strftime("%a"), "hour": t.hour, "views": views, "reach": reach,
+                "weekday": t.strftime("%a"), "hour": t.hour, "time": t.strftime("%H:%M"), "views": views, "reach": reach,
                 "likes": num(d.get("reactions")), "comments": num(d.get("comments")), "shares": num(d.get("shares")),
                 "link_clicks": num(d.get("clicks")), "watch_hours": num(d.get("watch_hours")),
                 "earnings_usd": num(d.get("earnings_usd")),

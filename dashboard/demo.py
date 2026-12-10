@@ -9,7 +9,7 @@ import math
 import random
 from datetime import date, datetime, timedelta
 
-COLUMNS = ["id", "platform", "content", "format", "date", "year", "month", "weekday", "hour",
+COLUMNS = ["id", "platform", "content", "format", "date", "year", "month", "weekday", "hour", "time", "time",
            "views", "reach", "likes", "comments", "shares", "saves", "follows", "profile_visits",
            "replies", "link_clicks", "watch_hours", "duration_sec", "er_base", "earnings_usd", "country", "caption", "link"]
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -78,7 +78,7 @@ def generate(seed=7, today=None):
             posts.append({
                 "id": "DEMO-%s-%d" % (platform[:2].upper(), i), "platform": platform, "content": "Post", "format": fmt,
                 "date": d.isoformat(), "year": str(d.year), "month": "%02d" % d.month, "weekday": DAYS[d.weekday()],
-                "hour": str(hour), "views": views, "reach": reach, "likes": likes, "comments": comments, "shares": shares,
+                "hour": str(hour), "time": "%02d:%02d" % (hour, rng.randrange(60)), "views": views, "reach": reach, "likes": likes, "comments": comments, "shares": shares,
                 "saves": saves, "follows": follows, "profile_visits": None, "replies": None, "link_clicks": None,
                 "watch_hours": round(views * (dur or 20) * 0.4 / 3600, 1) if dur else None, "duration_sec": dur,
                 "er_base": er_base, "earnings_usd": earnings, "country": country, "caption": caption[:100], "link": "",
