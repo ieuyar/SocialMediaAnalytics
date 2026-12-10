@@ -140,7 +140,8 @@ def tiktok_rows(base):
             # Without the business API TikTok has no reach, so views stand in for it
             "views": views, "reach": reach if reach is not None else views,
             "likes": best("likes"), "comments": best("comments"), "shares": best("shares"),
-            "saves": num(b.get("saves")), "watch_hours": num(b.get("watch_hours")),
+            # TikTok has no insights for its oldest videos and returns 0 there: treat that as unknown
+            "saves": num(b.get("saves")), "watch_hours": num(b.get("watch_hours")) or None,
             "duration_sec": best("duration_sec"),
             # Engagement rate per view, like Threads and YouTube
             "er_base": views or None,
