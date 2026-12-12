@@ -13,7 +13,8 @@ window.SV = {
   pct: (n) => d3.format('.2%')(n),
   NONE: 'Not tagged',
   countryName: (c) => c || SV.NONE,
-  eng: (r) => SV.num(r.likes) + SV.num(r.comments) + SV.num(r.shares) + SV.num(r.saves),
+  // Facebook counts post clicks (opening a photo, dragging a 360° photo, following a link) as engagement, so we do too.
+  eng: (r) => SV.num(r.likes) + SV.num(r.comments) + SV.num(r.shares) + SV.num(r.saves) + (r.platform === 'Facebook' ? SV.num(r.link_clicks) : 0),
   match: (r, p) => (!p.platform || r.platform === p.platform) && (!p.content || r.content === p.content) &&
     (!p.format || r.format === p.format) && (!p.year || r.year === String(p.year)) && (!p.month || r.month === p.month) &&
     (!p.country || (p.country === '_none' ? !r.country : r.country === p.country)) &&
