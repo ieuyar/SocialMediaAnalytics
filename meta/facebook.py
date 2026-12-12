@@ -54,7 +54,11 @@ def metric_values(resp):
     for item in resp.get("data", []):
         vals = item.get("values") or [{}]
         v = item.get("total_value", {}).get("value") if item.get("total_value") else vals[-1].get("value")
-        out[item.get("name")] = v
+        name = item.get("name")
+        # Meta can return the same metric twice (lifetime and day); a day value of 0 must not hide the lifetime one
+        if name in out and out[name] not in (None, 0) and (v in (None, 0) or item.get("period") != "lifetime"):
+            continue
+        out[name] = v
     return out
 
 
@@ -219,6 +223,14 @@ def posts_sync(g, tok, out_dir, now, full, refresh_days):
                     row["views"] = num(m.get("post_media_view"))
                     row["viewers"] = num(m.get("post_total_media_view_unique"))
                     row["clicks"] = num(m.get("post_clicks"))
+                if row["kind"] != "reel":  # photo and link posts carry their earnings on /insights too
+                    try:
+                        earn = first_working(g, "%s/insights" % p["id"], [["monetization_approximate_earnings"]],
+                                             period="lifetime")
+                        if num(earn.get("monetization_approximate_earnings")) is not None:
+                            row["earnings_usd"] = num(earn.get("monetization_approximate_earnings"))
+                    except GraphError:
+                        pass
                 if vid:
                     vm = video_metrics(g, vid)
                     for k, v in vm.items():
