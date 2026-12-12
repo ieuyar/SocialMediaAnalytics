@@ -6,7 +6,7 @@ window.SV = {
   MONTHS_LONG: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   MONTHS: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   DAYS: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-  METRIC_NAMES: { views: 'Views', reach: 'Accounts reached', engagements: 'Engagements', likes: 'Likes & reactions', comments: 'Comments', shares: 'Shares', saves: 'Saves', follows: 'Follows', posts: 'Posts' },
+  METRIC_NAMES: { views: 'Views', reach: 'Accounts reached', engagements: 'Engagements', likes: 'Likes & reactions', comments: 'Comments', shares: 'Shares', saves: 'Saves', follows: 'Follows', clicks: 'Clicks', posts: 'Posts' },
   num: (v) => { const n = Number(v); return v === null || v === '' || v === undefined || !isFinite(n) ? 0 : n; },
   has: (v) => v !== null && v !== '' && v !== undefined,
   short: (n) => Math.abs(n) >= 1000 ? d3.format('.3~s')(n).replace('G', 'B') : d3.format(',')(Math.round(n)),
@@ -32,6 +32,7 @@ window.SV = {
       likes: d3.sum(rows, (r) => SV.num(r.likes)), comments: d3.sum(rows, (r) => SV.num(r.comments)),
       shares: d3.sum(rows, (r) => SV.num(r.shares)), saves: d3.sum(rows, (r) => SV.num(r.saves)),
       follows: d3.sum(rows, (r) => SV.num(r.follows)),
+      clicks: d3.sum(rows, (r) => SV.num(r.link_clicks)),
       avg_views: withViews.length ? Math.round(views / withViews.length) : 0
     };
   }
@@ -132,7 +133,7 @@ dash.calc('by_period', {
     for (const r of posts.filter((r) => SV.match(r, p))) {
       const k = byMonth ? r.month : r.year;
       if (!m.has(k)) m.set(k, { period: k, Instagram: 0, Facebook: 0, TikTok: 0, Threads: 0, YouTube: 0, total: 0 });
-      const v = metric === 'posts' ? 1 : metric === 'engagements' ? SV.eng(r) : SV.num(r[metric]);
+      const v = metric === 'posts' ? 1 : metric === 'engagements' ? SV.eng(r) : SV.num(r[metric === 'clicks' ? 'link_clicks' : metric]);
       const o = m.get(k); if (r.platform in o) o[r.platform] += v; o.total += v;
     }
     return [...m.values()].sort((a, b) => a.period.localeCompare(b.period));
@@ -192,7 +193,7 @@ SV.postRow = (r) => {
   const time = r.time || (SV.has(r.hour) ? String(r.hour).padStart(2, '0') + ':00' : '');
   return { id: r.id, date: r.date, time, platform: r.platform, format: r.format, country: r.country || '', caption: r.caption, link: r.link,
     views: SV.num(r.views), reach: SV.num(r.reach), likes: SV.num(r.likes), comments: SV.num(r.comments), shares: SV.num(r.shares),
-    saves: SV.num(r.saves), follows: SV.num(r.follows), eng_rate: base > 0 ? SV.eng(r) / base : 0 };
+    saves: SV.num(r.saves), follows: SV.num(r.follows), clicks: SV.num(r.link_clicks), eng_rate: base > 0 ? SV.eng(r) / base : 0 };
 };
 
 dash.calc('all_posts', {
@@ -336,6 +337,8 @@ dash.onData(() => {
     document.getElementById('kpi-saves').hidden = !(k.status === 'ok' && k.data[0].saves > 0);
     document.getElementById('kpi-follows').hidden = !(k.status === 'ok' && k.data[0].follows > 0);
   }
+  // Clicks (on Facebook: every click on a post, such as opening a photo or panning a 360° photo): shown when there are any.
+  { const k = dash.data('kpi'); document.getElementById('kpi-clicks').hidden = !(k.status === 'ok' && k.data[0].clicks > 0); }
 });
 
 dash.draw('status', (el) => {
@@ -361,7 +364,7 @@ dash.draw('f-year', (sel) => {
 });
 
 [['k-views', 'views'], ['k-reach', 'reach'], ['k-eng', 'engagements'], ['k-er', 'eng_rate'], ['k-likes', 'likes'], ['k-comments', 'comments'],
- ['k-shares', 'shares'], ['k-saves', 'saves'], ['k-follows', 'follows'], ['k-posts', 'posts'],
+ ['k-shares', 'shares'], ['k-saves', 'saves'], ['k-follows', 'follows'], ['k-clicks', 'clicks'], ['k-posts', 'posts'],
  ].forEach(([name, f]) => {
   dash.draw(name, (el) => {
     const d = dash.data('kpi');
@@ -626,8 +629,8 @@ dash.draw('money-rows', (tb) => {
 dash.draw('top-rows', (tb) => {
   const d = dash.data('top_posts');
   tb.replaceChildren();
-  if (d.status !== 'ok') { svTableMsg(tb, 13, d.status === 'error' ? 'This table couldn’t load.' : 'Loading…'); return; }
-  if (!d.data.length) { svTableMsg(tb, 13, 'No posts match these filters.'); return; }
+  if (d.status !== 'ok') { svTableMsg(tb, 14, d.status === 'error' ? 'This table couldn’t load.' : 'Loading…'); return; }
+  if (!d.data.length) { svTableMsg(tb, 14, 'No posts match these filters.'); return; }
   d.data.forEach((r) => svPostRow(tb, r));
 });
 
@@ -640,7 +643,7 @@ const svPostRow = (tb, r) => {
   tr.insertCell().textContent = r.format;
   const ct = tr.insertCell(); ct.className = 'nowrap'; ct.textContent = r.country || '—';
   const cap = tr.insertCell(); cap.className = 'cap'; svCaption(cap, r);
-  [n(r.views), n(r.reach), n(r.likes), n(r.comments), n(r.shares), n(r.saves), n(r.follows), SV.pct(r.eng_rate)]
+  [n(r.views), n(r.reach), n(r.likes), n(r.comments), n(r.shares), n(r.saves), n(r.follows), n(r.clicks), SV.pct(r.eng_rate)]
     .forEach((v) => { const td = tr.insertCell(); td.className = 'num'; td.textContent = v; });
 };
 
@@ -663,8 +666,8 @@ dash.draw('all-rows', (tb) => {
   if (key !== svAllKey) { svAllKey = key; svAllLimit = 100; }  // new filters or sort: back to the first 100
   tb.replaceChildren();
   const more = document.getElementById('all-more');
-  if (d.status !== 'ok') { svTableMsg(tb, 13, d.status === 'error' ? 'This table couldn’t load.' : 'Loading…'); more.hidden = true; return; }
-  if (!d.data.length) { svTableMsg(tb, 13, 'No posts match these filters.'); more.hidden = true; return; }
+  if (d.status !== 'ok') { svTableMsg(tb, 14, d.status === 'error' ? 'This table couldn’t load.' : 'Loading…'); more.hidden = true; return; }
+  if (!d.data.length) { svTableMsg(tb, 14, 'No posts match these filters.'); more.hidden = true; return; }
   d.data.slice(0, svAllLimit).forEach((r) => svPostRow(tb, r));
   more.hidden = d.data.length <= svAllLimit;
   more.textContent = `Show ${Math.min(100, d.data.length - svAllLimit)} more`;
@@ -676,7 +679,7 @@ document.querySelectorAll('#all th[data-asort]').forEach((th) => th.addEventList
 document.getElementById('all-csv').addEventListener('click', () => {
   const d = dash.data('all_posts');
   if (d.status !== 'ok') return;
-  const cols = ['date', 'time', 'platform', 'format', 'country', 'caption', 'views', 'reach', 'likes', 'comments', 'shares', 'saves', 'follows', 'eng_rate', 'link'];
+  const cols = ['date', 'time', 'platform', 'format', 'country', 'caption', 'views', 'reach', 'likes', 'comments', 'shares', 'saves', 'follows', 'clicks', 'eng_rate', 'link'];
   const esc = (v) => { const s = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const text = [cols.join(',')].concat(d.data.map((r) => cols.map((c) => esc(c === 'eng_rate' ? Math.round(r[c] * 10000) / 10000 : r[c])).join(','))).join('\n');
   const a = document.createElement('a');

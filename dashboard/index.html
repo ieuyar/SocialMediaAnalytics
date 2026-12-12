@@ -178,6 +178,7 @@ details.sv-card[open] > summary { margin-bottom: var(--cds-gap-xs); }
     <div class="sv-card sv-kpi" id="kpi-shares"><div class="sv-k">Shares</div><div class="sv-v dash-skeleton" data-draw="k-shares">—</div></div>
     <div class="sv-card sv-kpi" id="kpi-saves" data-hide="TikTok,Threads,YouTube"><div class="sv-k">Saves</div><div class="sv-v dash-skeleton" data-draw="k-saves">—</div></div>
     <div class="sv-card sv-kpi" id="kpi-follows" data-hide="TikTok,Threads"><div class="sv-k">Follows from content</div><div class="sv-v dash-skeleton" data-draw="k-follows">—</div></div>
+    <div class="sv-card sv-kpi" id="kpi-clicks" hidden><div class="sv-k">Clicks</div><div class="sv-v dash-skeleton" data-draw="k-clicks">—</div></div>
     <div class="sv-card sv-kpi" id="kpi-posts"><div class="sv-k">Posts &amp; stories</div><div class="sv-v dash-skeleton" data-draw="k-posts">—</div></div>
   </div>
 
@@ -226,6 +227,7 @@ details.sv-card[open] > summary { margin-bottom: var(--cds-gap-xs); }
           <option value="shares">Shares</option>
           <option value="saves">Saves</option>
           <option value="follows">Follows</option>
+          <option value="clicks">Clicks</option>
           <option value="posts">Number of posts</option>
         </select>
       </label>
@@ -297,6 +299,7 @@ details.sv-card[open] > summary { margin-bottom: var(--cds-gap-xs); }
           <th class="num sortable" data-sort="shares">Shares</th>
           <th class="num sortable" data-sort="saves">Saves</th>
           <th class="num sortable" data-sort="follows">Follows</th>
+          <th class="num sortable" data-sort="clicks">Clicks</th>
           <th class="num sortable" data-sort="eng_rate">Eng. rate</th>
         </tr></thead>
         <tbody data-draw="top-rows"></tbody>
@@ -325,6 +328,7 @@ details.sv-card[open] > summary { margin-bottom: var(--cds-gap-xs); }
           <th class="num sortable" data-asort="shares">Shares</th>
           <th class="num sortable" data-asort="saves">Saves</th>
           <th class="num sortable" data-asort="follows">Follows</th>
+          <th class="num sortable" data-asort="clicks">Clicks</th>
           <th class="num sortable" data-asort="eng_rate">Eng. rate</th>
         </tr></thead>
         <tbody data-draw="all-rows"></tbody>
@@ -341,7 +345,7 @@ details.sv-card[open] > summary { margin-bottom: var(--cds-gap-xs); }
       <li>Engagements are likes (or Facebook reactions) plus comments, shares and saves. Engagement rate is engagements divided by the larger of accounts reached and views on Instagram and Facebook, and by views on TikTok, Threads and YouTube. Over several posts it is total engagements over total base.</li>
       <li>Country is the place a post is about, guessed from its caption: country names, flag emojis, and well-known cities, regions and landmarks (also inside run-together hashtags like #amsterdamcity). The most mentioned country wins. Posts that name no place are "Not tagged". Add your own places with COUNTRY_KEYWORDS in settings.env.</li>
       <li>Reels and videos count as one format, Reel, on every platform; long YouTube videos are Video.</li>
-      <li>Accounts reached on Facebook uses Facebook's "Viewers". Follows on Facebook are net follows.</li>
+      <li>Accounts reached on Facebook uses Facebook's "Viewers". Follows on Facebook are net follows. Clicks on Facebook count every click on a post (opening a photo, panning a 360° photo, following a link); on Instagram they are link clicks from the exports.</li>
       <li>Older exports don't include every metric. A missing value counts as zero, so early years can show lower totals for some metrics.</li>
       <li>TikTok: with the personal API there's no reach or saves, so a video's views count as its accounts reached and saves stay empty. With the business API (tiktok/business.py) reach, saves, watch time and follows per video are TikTok's own numbers (for the oldest videos TikTok has no reach, so views stand in). Engagement rate uses views as the base.</li>
       <li>Threads: replies count as comments; reposts, quotes and shares count as shares. Threads has no reach, saves or follows per post, so views count as accounts reached.</li>
