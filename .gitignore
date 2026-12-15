@@ -16,3 +16,4 @@ logs/
 # Platform icons you add for the dashboard tabs (trademarks: not part of the repo)
 dashboard/icons/*
 !dashboard/icons/README.md
+.cloud-runner

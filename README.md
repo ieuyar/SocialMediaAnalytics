@@ -173,6 +173,28 @@ This uses macOS launchd, so it runs on your Mac with no server. If the Mac is as
 
 If the log shows "Operation not permitted" for the Google Drive folder, give Python access: System Settings, then Privacy & Security, then Full Disk Access, and add the Python shown by `./schedule.sh install`.
 
+### Or in the cloud, with your computer off (GitHub Actions)
+
+If `STATS_DIR` is a Google Drive folder, GitHub can run the sync every morning instead of your Mac. Each run downloads the CSVs from Drive, syncs every platform, uploads what changed and saves the renewed logins. It is free: a run takes a few minutes of a private repo's 2,000 free minutes a month.
+
+It runs in a **separate private repo** that holds only the workflow and your logins, encrypted. The code still comes from this repo. Don't run it in a public repo: GitHub shows the logs of public repos to everyone, and the logs show your numbers.
+
+1. In the Google Cloud project you made for YouTube, turn on the **Google Drive API** (APIs & Services, then Library). On the OAuth consent screen, the app should be **In production**. In Testing, Google ends the login after 7 days.
+2. Let the sync use your Drive: `python3 cloud/drive.py login`
+3. Install the GitHub CLI and sign in: `brew install gh`, then `gh auth login`
+4. `./cloud/setup.sh install`. This makes the private repo `social-sync-runner`, sends `settings.env` and your logins as encrypted GitHub secrets, turns off the Mac's daily sync and starts a first run.
+
+After that:
+
+```sh
+./cloud/setup.sh run              # sync now
+./cloud/setup.sh status           # the last runs
+./cloud/setup.sh tokens tiktok    # after logging in to a platform again on your computer
+./cloud/setup.sh settings         # after changing settings.env
+```
+
+GitHub emails you when a run fails. Sunday runs refresh every post, as on the Mac. The run time in `cloud/workflow.yml` is in UTC, so 07:15 in Amsterdam in winter becomes 08:15 in summer.
+
 ### Staying in the platforms' good books
 
 - Only official APIs, with your own registered apps and your own consent. No scraping, no automating the apps or websites.

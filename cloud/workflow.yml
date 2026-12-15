@@ -1,0 +1,76 @@
+# Daily social media sync, run by GitHub instead of your computer.
+# ./cloud/setup.sh install copies this file into your private runner repo as
+# .github/workflows/sync.yml, with APP_REPO replaced by the repo that holds the code.
+name: Daily social media sync
+
+on:
+  schedule:
+    - cron: "15 6 * * *"   # GitHub uses UTC: 07:15 in Amsterdam in winter, 08:15 in summer
+  workflow_dispatch:        # the "Run workflow" button, and ./cloud/setup.sh run
+
+permissions:
+  contents: write           # to save the renewed logins (encrypted) in this repo
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TZ: Europe/Amsterdam   # so Sunday's full refresh happens on your Sunday
+      STATS_DIR: ${{ github.workspace }}/stats
+    steps:
+      - name: Get this repo (the encrypted logins)
+        uses: actions/checkout@v4
+        with:
+          path: runner
+
+      - name: Get the sync code
+        uses: actions/checkout@v4
+        with:
+          repository: APP_REPO
+          path: app
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Settings and logins
+        env:
+          SETTINGS_ENV: ${{ secrets.SETTINGS_ENV }}
+          TOKENS_KEY: ${{ secrets.TOKENS_KEY }}
+          TOKENS_UPDATE: ${{ secrets.TOKENS_UPDATE }}
+        run: python3 app/cloud/tokens.py unpack runner app
+
+      - name: Download the stats folder from Google Drive
+        run: python3 app/cloud/drive.py pull "$STATS_DIR"
+        working-directory: .
+
+      - name: Sync every platform
+        id: sync
+        run: |
+          cd app
+          status=0
+          bash run_sync.sh || status=$?
+          cat logs/sync-*.log
+          exit $status
+
+      - name: Upload new and changed files to Google Drive
+        if: ${{ !cancelled() && steps.sync.conclusion != 'skipped' }}
+        run: python3 app/cloud/drive.py push "$STATS_DIR"
+
+      - name: Save the renewed logins
+        if: ${{ !cancelled() && steps.sync.conclusion != 'skipped' }}
+        env:
+          TOKENS_KEY: ${{ secrets.TOKENS_KEY }}
+        run: |
+          python3 app/cloud/tokens.py pack runner app
+          cd runner
+          date '+%Y-%m-%d %H:%M %Z' > last-run.txt   # a commit a day also keeps GitHub from pausing the schedule
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Sync $(date +%Y-%m-%d)" && git push -q || echo "Nothing to save."
