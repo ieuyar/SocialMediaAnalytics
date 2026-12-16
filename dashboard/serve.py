@@ -10,6 +10,8 @@ Only the dashboard's own files and the two CSVs it reads are served; nothing els
 the repo or in your stats folder is reachable. Stop it with Ctrl+C.
 """
 import argparse
+import errno
+import time
 import json
 import http.server
 import socket
@@ -22,6 +24,9 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 from common import load_settings, stats_dir  # noqa: E402
 import demo  # noqa: E402
+
+BUSY_ERRNOS = {errno.EDEADLK, errno.EAGAIN, errno.EBUSY, errno.EINTR, errno.ETIMEDOUT}
+last_good = {}  # path -> bytes of the last successful read
 
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -87,13 +92,26 @@ def make_handler(data_dir, demo_data=None, info=None):
             self.send_error(404)
 
         def send_file(self, file, ctype):
-            try:
-                body = file.read_bytes()
-            except FileNotFoundError:
-                return self.send_error(404, "%s not found" % file.name)
-            except OSError as e:
-                # Typically macOS refusing Terminal access to a Google Drive folder.
-                return self.send_error(500, "Can't read %s: %s" % (file.name, e.strerror))
+            body, err = None, None
+            for attempt in range(12):
+                try:
+                    body = file.read_bytes()
+                    break
+                except FileNotFoundError:
+                    return self.send_error(404, "%s not found" % file.name)
+                except OSError as e:
+                    # Google Drive for desktop answers "Resource deadlock avoided" (and similar) for a moment
+                    # while it downloads a newer copy of the file: wait and try again.
+                    err = e
+                    if e.errno not in BUSY_ERRNOS:
+                        break
+                    time.sleep(0.5 + attempt * 0.25)
+            if body is None:
+                if file in last_good:  # show the copy we read last time rather than an error
+                    return self.send_bytes(last_good[file], ctype)
+                # Otherwise typically macOS refusing Terminal access to a Google Drive folder.
+                return self.send_error(500, "Can't read %s: %s" % (file.name, err.strerror))
+            last_good[file] = body
             self.send_bytes(body, ctype)
 
         def send_bytes(self, body, ctype):
