@@ -193,7 +193,7 @@ After that:
 ./cloud/setup.sh settings         # after changing settings.env
 ```
 
-GitHub emails you when a run fails. Sunday runs refresh every post, as on the Mac. The run time in `cloud/workflow.yml` is in UTC, so 07:15 in Amsterdam in winter becomes 08:15 in summer.
+GitHub sometimes skips a scheduled run when it is busy, so the workflow tries four times a day and only the first run that starts syncs. GitHub emails you when a run fails. After a `git pull` that changes `cloud/workflow.yml`, run `./cloud/setup.sh workflow`. Sunday runs refresh every post, as on the Mac. The run time in `cloud/workflow.yml` is in UTC, so 07:15 in Amsterdam in winter becomes 08:15 in summer.
 
 ### Staying in the platforms' good books
 

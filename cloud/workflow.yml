@@ -4,8 +4,13 @@
 name: Daily social media sync
 
 on:
+  # GitHub uses UTC and sometimes drops a scheduled run when it is busy, so it tries four times a day;
+  # the first one that starts does the sync and the rest stop right away (07:15, 09:45, 13:15, 18:45 in Amsterdam in winter).
   schedule:
-    - cron: "15 6 * * *"   # GitHub uses UTC: 07:15 in Amsterdam in winter, 08:15 in summer
+    - cron: "15 6 * * *"
+    - cron: "45 8 * * *"
+    - cron: "15 12 * * *"
+    - cron: "45 17 * * *"
   workflow_dispatch:        # the "Run workflow" button, and ./cloud/setup.sh run
 
 permissions:
@@ -28,17 +33,27 @@ jobs:
         with:
           path: runner
 
+      - name: Already synced today?
+        id: guard
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(cut -c1-10 runner/last-run.txt 2>/dev/null)" = "$(date +%Y-%m-%d)" ]; then
+            echo "skip=1" >> "$GITHUB_OUTPUT"; echo "Already synced today ($(cat runner/last-run.txt)); nothing to do."
+          fi
+
       - name: Get the sync code
+        if: steps.guard.outputs.skip != '1'
         uses: actions/checkout@v4
         with:
           repository: APP_REPO
           path: app
 
       - uses: actions/setup-python@v5
+        if: steps.guard.outputs.skip != '1'
         with:
           python-version: "3.12"
 
       - name: Settings and logins
+        if: steps.guard.outputs.skip != '1'
         env:
           SETTINGS_ENV: ${{ secrets.SETTINGS_ENV }}
           TOKENS_KEY: ${{ secrets.TOKENS_KEY }}
@@ -46,10 +61,12 @@ jobs:
         run: python3 app/cloud/tokens.py unpack runner app
 
       - name: Download the stats folder from Google Drive
+        if: steps.guard.outputs.skip != '1'
         run: python3 app/cloud/drive.py pull "$STATS_DIR"
         working-directory: .
 
       - name: Sync every platform
+        if: steps.guard.outputs.skip != '1'
         id: sync
         run: |
           cd app
@@ -59,11 +76,11 @@ jobs:
           exit $status
 
       - name: Upload new and changed files to Google Drive
-        if: ${{ !cancelled() && steps.sync.conclusion != 'skipped' }}
+        if: ${{ steps.guard.outputs.skip != '1' && !cancelled() && steps.sync.conclusion != 'skipped' }}
         run: python3 app/cloud/drive.py push "$STATS_DIR"
 
       - name: Save the renewed logins
-        if: ${{ !cancelled() && steps.sync.conclusion != 'skipped' }}
+        if: ${{ steps.guard.outputs.skip != '1' && !cancelled() && steps.sync.conclusion != 'skipped' }}
         env:
           TOKENS_KEY: ${{ secrets.TOKENS_KEY }}
         run: |
